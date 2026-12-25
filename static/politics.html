@@ -264,15 +264,88 @@ body {
 .sm2-btn:hover { border-color: var(--primary); color: var(--primary); }
 .sm2-btn.chosen { background: var(--primary); border-color: var(--primary); color: #fff; }
 
-/* AI Explain */
-.ai-box {
-  margin-top: 12px; padding: 12px 14px; border-radius: 12px;
-  background: var(--primary-soft); border: 1px solid var(--primary-border);
-  font-size: 13.5px; line-height: 1.75;
+/* AI Explain & Follow-up */
+.ai-trigger-bar {
+  margin-top: 12px; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap;
 }
-.ai-box h1, .ai-box h2, .ai-box h3, .ai-box h4 { font-size: 14px; margin: 8px 0 4px; }
-.ai-box ul, .ai-box ol { padding-left: 18px; margin: 4px 0; }
-.ai-box p { margin: 4px 0; }
+.ai-style-pills { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+.ai-pill {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 700;
+  cursor: pointer; transition: all 0.15s;
+}
+.ai-pill:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.ai-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.ai-pill:disabled { opacity: 0.55; cursor: not-allowed; }
+.ai-box {
+  margin-top: 12px; padding: 14px 15px; border-radius: 12px;
+  background: var(--primary-soft); border: 1px solid var(--primary-border);
+  font-size: 13.5px; line-height: 1.78;
+}
+.ai-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+  padding-bottom: 8px; border-bottom: 1px dashed var(--primary-border);
+}
+.ai-head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-badge {
+  font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  background: var(--surface); color: var(--primary); border: 1px solid var(--primary-border);
+}
+.ai-body { overflow-x: auto; }
+.ai-body h1, .ai-body h2, .ai-body h3, .ai-body h4 { font-size: 14px; margin: 10px 0 4px; color: var(--text); }
+.ai-body ul, .ai-body ol { padding-left: 19px; margin: 5px 0; }
+.ai-body li { margin: 3px 0; }
+.ai-body p { margin: 5px 0; }
+.ai-body blockquote {
+  margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--primary);
+  background: var(--surface); border-radius: 0 8px 8px 0; color: var(--text-2);
+}
+.ai-body table {
+  width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12.5px;
+  background: var(--surface); border-radius: 8px; overflow: hidden;
+}
+.ai-body th, .ai-body td {
+  border: 1px solid var(--border); padding: 6px 9px; text-align: left; vertical-align: top;
+}
+.ai-body th { background: var(--surface-2); font-weight: 700; }
+.ai-body code {
+  background: var(--surface); padding: 1px 5px; border-radius: 4px; font-size: 12px;
+}
+.ai-followup {
+  margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--primary-border);
+}
+.ai-followup-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-bottom: 8px;
+}
+.ai-quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ai-quick-btn {
+  border: 1px solid var(--primary-border); background: var(--surface); color: var(--primary);
+  border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 600;
+  cursor: pointer; transition: all 0.15s;
+}
+.ai-quick-btn:hover:not(:disabled) { background: var(--primary); color: #fff; }
+.ai-quick-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ai-chat-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.ai-msg-q {
+  align-self: flex-end; max-width: 90%;
+  background: var(--primary); color: #fff;
+  padding: 7px 11px; border-radius: 12px 12px 2px 12px;
+  font-size: 13px; line-height: 1.55;
+}
+.ai-msg-a {
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 10px 12px; border-radius: 2px 12px 12px 12px;
+  font-size: 13px; line-height: 1.72;
+}
+.ai-input-row { display: flex; gap: 6px; align-items: center; }
+.ai-input {
+  flex: 1; border: 1px solid var(--primary-border); background: var(--surface); color: var(--text);
+  border-radius: 9px; padding: 7px 11px; font-size: 13px; outline: none;
+}
+.ai-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
 
 /* Question Controls */
 .q-controls {
@@ -535,6 +608,7 @@ body {
         <button class="btn sm" onclick="exportProgress()">⬇️ 导出学习进度</button>
         <button class="btn sm secondary" onclick="document.getElementById('importProgressFile').click()">⬆️ 导入学习进度</button>
         <button class="btn sm secondary" onclick="document.getElementById('importBankFile').click()">📥 导入本地题库（JSON / Markdown）</button>
+        <button class="btn sm secondary" id="clearAiCacheBtn" onclick="clearAiCache()">🧹 清空 AI 缓存（0 题）</button>
         <button class="btn sm danger" onclick="resetProgress()">🗑️ 清空本机记录</button>
       </div>
       <input type="file" id="importProgressFile" accept=".json" style="display:none" onchange="importProgress(event)">
@@ -561,6 +635,13 @@ body {
 (function () {
   const STORE_KEY = 'SHIZHENG_POLITICS_STATE_V1';
   const CUSTOM_BANK_KEY = 'SHIZHENG_POLITICS_CUSTOM_Q_V1';
+  const AI_CACHE_KEY = 'SHIZHENG_POLITICS_AI_V2';
+  const AI_CACHE_MAX_ENTRIES = 200;
+  const AI_STYLES = [
+    { id: 'concise', label: '⚡ 速记版' },
+    { id: 'standard', label: '📘 标准4点' },
+    { id: 'deep', label: '🔬 深度拓展' }
+  ];
   const THEMES = [
     { id: 'light', label: '☀️ 清爽' },
     { id: 'sepia', label: '📜 护眼' },
@@ -600,19 +681,72 @@ body {
   let dailyBankQuestions = [];
   let dailyLatestDate = '';
 
-  // AI explanations in-memory cache
-  const aiExplainCache = {};
-  let aiBusyId = '';
+  // AI explanations persistent cache (localStorage, LRU capped)
+  let aiExplainCache = loadAiCache();
+  const aiBusyMap = {};       // qid -> style currently loading
+  const aiFollowBusyMap = {}; // qid -> true while follow-up loading
 
   function defaultState() {
     return {
       theme: 'light',
+      aiStyle: 'standard',
       records: {},      // qid -> { lastChoice, correct, attempts, wrongCount, updatedAt }
       favorites: {},    // qid -> true
       sm2: {},          // qid -> { ease, intervalDays, reps, dueAt }
       masteredCards: {},// fcid -> true
       streak: { lastDate: '', days: 0 }
     };
+  }
+
+  function loadAiCache() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(AI_CACHE_KEY) || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function pruneAiCache(map, maxCount) {
+    const keys = Object.keys(map);
+    if (keys.length <= maxCount) return;
+    keys.sort((a, b) => ((map[a] && map[a].updatedAt) || 0) - ((map[b] && map[b].updatedAt) || 0));
+    const drop = keys.length - maxCount;
+    for (let i = 0; i < drop; i++) delete map[keys[i]];
+  }
+
+  function saveAiCache() {
+    pruneAiCache(aiExplainCache, AI_CACHE_MAX_ENTRIES);
+    try {
+      localStorage.setItem(AI_CACHE_KEY, JSON.stringify(aiExplainCache));
+    } catch (e) {
+      // 存储空间不足时自动减半保留最近记录
+      pruneAiCache(aiExplainCache, Math.max(20, Math.floor(Object.keys(aiExplainCache).length / 2)));
+      try { localStorage.setItem(AI_CACHE_KEY, JSON.stringify(aiExplainCache)); } catch (e2) {}
+    }
+    updateAiCacheStatBtn();
+  }
+
+  function updateAiCacheStatBtn() {
+    const btn = document.getElementById('clearAiCacheBtn');
+    if (btn) btn.textContent = `🧹 清空 AI 缓存（已存 ${Object.keys(aiExplainCache).length} 题）`;
+  }
+
+  function jsStr(str) {
+    return escHtml(String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+  }
+
+  function getAiEntry(qid) {
+    return aiExplainCache[qid] || null;
+  }
+
+  function ensureAiEntry(qid) {
+    if (!aiExplainCache[qid] || typeof aiExplainCache[qid] !== 'object') {
+      aiExplainCache[qid] = { activeStyle: state.aiStyle || 'standard', styles: {}, followups: [], updatedAt: Date.now() };
+    }
+    if (!aiExplainCache[qid].styles) aiExplainCache[qid].styles = {};
+    if (!Array.isArray(aiExplainCache[qid].followups)) aiExplainCache[qid].followups = [];
+    return aiExplainCache[qid];
   }
 
   function loadState() {
@@ -961,11 +1095,7 @@ body {
         ? (sm2.dueAt <= Date.now() ? '当前到期需复习' : `下次复习：${new Date(sm2.dueAt).toLocaleDateString()}`)
         : '点右侧评分加入 SM-2 记忆曲线';
 
-      const cachedAi = aiExplainCache[q.id];
-      const aiLoading = aiBusyId === q.id;
-      const aiSection = cachedAi
-        ? `<div class="ai-box"><div class="tiny" style="margin-bottom:4px;font-weight:700;">🤖 AI 深度讲题（${cachedAi.cached ? '缓存秒回' : 'DeepSeek 生成'}）</div>${cachedAi.html}</div>`
-        : `<div style="margin-top:10px;"><button class="btn sm secondary" onclick="askAiExplain('${q.id}','${ctx}')" ${aiLoading ? 'disabled' : ''}>${aiLoading ? '🤖 AI 正在拆解干扰项…' : '🤖 AI 深度讲题 & 干扰项拆解'}</button></div>`;
+      const aiSection = renderAiSectionHtml(q, ctx, chosen);
 
       analysisHtml = `
         <div class="analysis-box">
@@ -1162,12 +1292,140 @@ body {
     else renderPracticeQuestion();
   };
 
-  // ===== AI Deep Explain =====
-  window.askAiExplain = async function (qid, ctx) {
+  // ===== AI Deep Explain & Multi-turn Follow-up =====
+  function getQuickFollowups(q, chosen) {
+    const items = [];
+    if (chosen && chosen !== q.answer) {
+      items.push(`为什么不能选 ${chosen} 项？它和正确项 ${q.answer} 的核心区别是什么？`);
+    }
+    items.push('请用简洁表格对比本题最易混淆的 2-3 个概念');
+    items.push('请围绕同一考点出一道同类变式单选题（附答案与简析）');
+    items.push('再给我一句更好记的考场区分口诀');
+    return items;
+  }
+
+  function renderAiSectionHtml(q, ctx, chosen) {
+    const qidJs = jsStr(q.id);
+    const entry = getAiEntry(q.id);
+    const preferredStyle = (entry && entry.activeStyle) || state.aiStyle || 'standard';
+    const currentStyle = AI_STYLES.some(s => s.id === preferredStyle) ? preferredStyle : 'standard';
+    const styleData = entry && entry.styles && entry.styles[currentStyle];
+    const loadingStyle = aiBusyMap[q.id] || '';
+    const followBusy = !!aiFollowBusyMap[q.id];
+    const followups = (entry && Array.isArray(entry.followups)) ? entry.followups : [];
+
+    const stylePills = AI_STYLES.map(s => {
+      const hasLocal = !!(entry && entry.styles && entry.styles[s.id]);
+      const isAct = loadingStyle ? (s.id === loadingStyle) : (s.id === currentStyle);
+      return `<button class="ai-pill ${isAct ? 'active' : ''}" onclick="selectAiStyle('${qidJs}','${s.id}','${ctx}')" ${loadingStyle ? 'disabled' : ''} title="${hasLocal ? '本机已缓存，点击秒切' : '切换并生成此风格'}">${s.label}${hasLocal && !isAct ? '·已存' : ''}</button>`;
+    }).join('');
+
+    if (!styleData && !followups.length) {
+      const styleObj = AI_STYLES.find(s => s.id === currentStyle) || AI_STYLES[1];
+      return `
+        <div class="ai-trigger-bar">
+          <div class="ai-style-pills">${stylePills}</div>
+          <button class="btn sm secondary" onclick="askAiExplain('${qidJs}','${ctx}','${currentStyle}',false)" ${loadingStyle ? 'disabled' : ''}>
+            ${loadingStyle ? `🤖 正在生成${escHtml(styleObj.label)}…` : `🤖 AI 讲题（${escHtml(styleObj.label)}）`}
+          </button>
+        </div>
+      `;
+    }
+
+    const sourceLabel = !styleData
+      ? ''
+      : (styleData.localOnly ? '本机已缓存' : (styleData.cached ? '共享缓存秒回' : 'DeepSeek 实时生成'));
+
+    const quickList = getQuickFollowups(q, chosen);
+    const quickLabels = chosen && chosen !== q.answer
+      ? [`❓ 为何不选 ${chosen}`, '📊 易混对比表', '🎯 出道变式题', '🧠 记忆口诀']
+      : ['📊 易混对比表', '🎯 出道变式题', '🧠 记忆口诀'];
+    const quickHtml = quickList.map((_, idx) =>
+      `<button class="ai-quick-btn" onclick="askQuickFollowup('${qidJs}','${ctx}',${idx})" ${followBusy ? 'disabled' : ''}>${escHtml(quickLabels[idx] || '快捷追问')}</button>`
+    ).join('');
+
+    const chatHtml = followups.length ? `
+      <div class="ai-chat-list">
+        ${followups.map(turn => `
+          <div class="ai-msg-q">${escHtml(turn.q)}</div>
+          <div class="ai-msg-a ai-body">
+            <div class="tiny" style="margin-bottom:4px;font-weight:700;">🤖 名师回复（${turn.localOnly ? '本机已存' : (turn.cached ? '共享缓存秒回' : 'DeepSeek 实时生成')}）</div>
+            ${turn.html}
+          </div>
+        `).join('')}
+      </div>
+    ` : '';
+
+    return `
+      <div class="ai-box">
+        <div class="ai-head">
+          <div class="ai-head-left">
+            <strong style="font-size:13px;">🤖 AI 讲题</strong>
+            <div class="ai-style-pills">${stylePills}</div>
+            ${sourceLabel ? `<span class="ai-badge">${sourceLabel}</span>` : ''}
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button class="ai-pill" onclick="askAiExplain('${qidJs}','${ctx}','${currentStyle}',true)" ${loadingStyle ? 'disabled' : ''}>${loadingStyle ? '生成中…' : '↻ 重新生成'}</button>
+          </div>
+        </div>
+        <div class="ai-body">
+          ${loadingStyle ? `<div class="muted">🤖 正在生成新风格讲解，请稍候…</div>` : (styleData ? styleData.html : '')}
+        </div>
+        <div class="ai-followup">
+          <div class="ai-followup-head">
+            <span class="tiny" style="font-weight:700;">💬 对本题还有疑问？继续追问 AI</span>
+            ${followups.length ? `<button class="ai-pill" onclick="clearQuestionFollowups('${qidJs}','${ctx}')">清空追问</button>` : ''}
+          </div>
+          <div class="ai-quick-row">${quickHtml}</div>
+          ${chatHtml}
+          <div class="ai-input-row">
+            <input class="ai-input" id="aiFollowInput-${ctx}" type="text" maxlength="300" placeholder="输入追问，如：为什么B项偷换概念？或对比两个提法…" onkeydown="if(event.key==='Enter'){event.preventDefault();submitAiFollowup('${qidJs}','${ctx}');}" ${followBusy ? 'disabled' : ''}>
+            <button class="btn sm" onclick="submitAiFollowup('${qidJs}','${ctx}')" ${followBusy ? 'disabled' : ''}>${followBusy ? '思考中…' : '追问'}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function refreshAiView(ctx) {
+    if (ctx === 'review') renderReview();
+    else renderPracticeQuestion();
+  }
+
+  window.selectAiStyle = function (qid, style, ctx) {
+    if (!AI_STYLES.some(s => s.id === style)) return;
+    state.aiStyle = style;
+    saveState();
+    const entry = getAiEntry(qid);
+    if (entry && entry.styles && entry.styles[style]) {
+      entry.activeStyle = style;
+      entry.updatedAt = Date.now();
+      saveAiCache();
+      refreshAiView(ctx);
+      return;
+    }
+    // 已有任意风格打开时，切风格直接请求该风格（成功后再切换 activeStyle，避免断网丢原文）；否则仅切换偏好待点
+    if (entry && Object.keys(entry.styles || {}).length) {
+      window.askAiExplain(qid, ctx, style, false);
+    } else {
+      refreshAiView(ctx);
+    }
+  };
+
+  window.askAiExplain = async function (qid, ctx, style, force) {
     const q = DATA.questions.find(item => item.id === qid);
-    if (!q || aiBusyId) return;
-    aiBusyId = qid;
-    if (ctx === 'review') renderReview(); else renderPracticeQuestion();
+    if (!q || aiBusyMap[qid]) return;
+    const useStyle = AI_STYLES.some(s => s.id === style) ? style : (state.aiStyle || 'standard');
+    const existing = getAiEntry(qid);
+    if (!force && existing && existing.styles && existing.styles[useStyle]) {
+      existing.activeStyle = useStyle;
+      existing.updatedAt = Date.now();
+      saveAiCache();
+      refreshAiView(ctx);
+      return;
+    }
+    aiBusyMap[qid] = useStyle;
+    refreshAiView(ctx);
     try {
       const resp = await fetch('/api/politics/explain', {
         method: 'POST',
@@ -1176,6 +1434,8 @@ body {
           stem: q.stem,
           options: q.options,
           answer: q.answer,
+          style: useStyle,
+          force: !!force,
           user_choice: (state.records[qid] && state.records[qid].lastChoice) || ''
         })
       });
@@ -1184,13 +1444,118 @@ body {
         showToast(body.error || 'AI 讲题暂不可用（离线时不影响基础解析）');
         return;
       }
-      aiExplainCache[qid] = { html: body.html || escHtml(body.explanation || ''), cached: !!body.cached };
+      const entry = ensureAiEntry(qid);
+      entry.activeStyle = useStyle;
+      entry.styles[useStyle] = {
+        html: body.html || escHtml(body.explanation || ''),
+        text: body.explanation || '',
+        cached: !!body.cached,
+        localOnly: false,
+        ts: Date.now()
+      };
+      entry.updatedAt = Date.now();
+      saveAiCache();
     } catch (e) {
       showToast('当前未连接后端，离线模式可查看内置详尽解析');
     } finally {
-      aiBusyId = '';
-      if (ctx === 'review') renderReview(); else renderPracticeQuestion();
+      delete aiBusyMap[qid];
+      refreshAiView(ctx);
     }
+  };
+
+  window.askQuickFollowup = function (qid, ctx, idx) {
+    const q = DATA.questions.find(item => item.id === qid);
+    if (!q) return;
+    const chosen = ctx === 'review'
+      ? (renderQuestionHtml._reviewChoice[qid] || (state.records[qid] && state.records[qid].lastChoice) || '')
+      : ((state.records[qid] && state.records[qid].lastChoice) || '');
+    const list = getQuickFollowups(q, chosen);
+    const promptText = list[idx];
+    if (promptText) sendAiFollowup(qid, ctx, promptText);
+  };
+
+  window.submitAiFollowup = function (qid, ctx) {
+    const inp = document.getElementById('aiFollowInput-' + ctx);
+    const val = inp ? inp.value.trim() : '';
+    if (!val) {
+      showToast('请先输入要追问的内容');
+      return;
+    }
+    if (inp) inp.value = '';
+    sendAiFollowup(qid, ctx, val);
+  };
+
+  async function sendAiFollowup(qid, ctx, questionText) {
+    const q = DATA.questions.find(item => item.id === qid);
+    if (!q || aiFollowBusyMap[qid]) return;
+    aiFollowBusyMap[qid] = true;
+    refreshAiView(ctx);
+    try {
+      const entry = ensureAiEntry(qid);
+      const activeStyle = entry.activeStyle || state.aiStyle || 'standard';
+      const initText = (entry.styles && entry.styles[activeStyle] && entry.styles[activeStyle].text) || q.analysis || '';
+      const history = [];
+      (entry.followups || []).slice(-3).forEach(turn => {
+        history.push({ role: 'user', content: turn.q });
+        history.push({ role: 'assistant', content: turn.text || '' });
+      });
+      const resp = await fetch('/api/politics/followup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stem: q.stem,
+          options: q.options,
+          answer: q.answer,
+          user_choice: (state.records[qid] && state.records[qid].lastChoice) || '',
+          initial_explanation: initText,
+          question: questionText,
+          history
+        })
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok || body.error) {
+        showToast(body.error || 'AI 追问暂不可用，请稍后重试');
+        return;
+      }
+      entry.followups.push({
+        q: questionText,
+        html: body.html || escHtml(body.reply || ''),
+        text: body.reply || '',
+        cached: !!body.cached,
+        localOnly: false,
+        ts: Date.now()
+      });
+      if (entry.followups.length > 10) entry.followups = entry.followups.slice(-10);
+      entry.updatedAt = Date.now();
+      saveAiCache();
+    } catch (e) {
+      showToast('网络未连接，无法发送追问');
+    } finally {
+      delete aiFollowBusyMap[qid];
+      refreshAiView(ctx);
+    }
+  }
+
+  window.clearQuestionFollowups = function (qid, ctx) {
+    const entry = getAiEntry(qid);
+    if (!entry) return;
+    entry.followups = [];
+    entry.updatedAt = Date.now();
+    saveAiCache();
+    refreshAiView(ctx);
+    showToast('已清空本题追问记录');
+  };
+
+  window.clearAiCache = function () {
+    const cnt = Object.keys(aiExplainCache).length;
+    if (!cnt) return showToast('本机暂无 AI 讲解缓存');
+    if (!confirm(`确认清空本机保存的 ${cnt} 道题 AI 讲解与追问缓存？（不影响刷题进度和错题本）`)) return;
+    aiExplainCache = {};
+    try { localStorage.removeItem(AI_CACHE_KEY); } catch (e) {}
+    updateAiCacheStatBtn();
+    renderPracticeQuestion();
+    if (currentView === 'review') renderReview();
+    showToast('已清空本机 AI 缓存');
   };
 
   // ===== Flashcards =====
@@ -1301,6 +1666,7 @@ body {
     document.getElementById('stAcc').textContent = acc + '%';
     document.getElementById('stDue').textContent = getDueQuestions().length;
     document.getElementById('stCards').textContent = `${Object.keys(state.masteredCards).length}/${DATA.flashcards.length}`;
+    updateAiCacheStatBtn();
 
     document.getElementById('moduleBars').innerHTML = DATA.modules.map(m => {
       const qs = DATA.questions.filter(q => q.module === m.id);
@@ -1506,6 +1872,16 @@ body {
       setTimeout(boot, 80);
       return;
     }
+    // 标记从本机存储恢复的条目，提示“本机已缓存”
+    Object.values(aiExplainCache).forEach(entry => {
+      if (entry && entry.styles) {
+        Object.values(entry.styles).forEach(s => { if (s) s.localOnly = true; });
+      }
+      if (entry && Array.isArray(entry.followups)) {
+        entry.followups.forEach(t => { if (t) t.localOnly = true; });
+      }
+    });
+    updateAiCacheStatBtn();
     applyTheme(state.theme);
     initData();
     syncDailyBank();

@@ -19,6 +19,7 @@
 
 import os
 import re
+import html
 import json
 import glob
 import time
@@ -168,8 +169,15 @@ RERANK_API_KEY = os.environ.get(
 RERANK_MODEL = os.environ.get("RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
 RERANK_API_URL = os.environ.get("RERANK_API_URL", "https://api.siliconflow.cn/v1/rerank")
 
-# 仅当部署在可信代理(如 Cloudflare)后才信任转发头,否则限流 IP 可被伪造绕过
-TRUST_PROXY = os.environ.get("TRUST_PROXY", "").strip().lower() in {"1", "true", "yes"}
+# 仅当部署在可信代理(如 Cloudflare/Render)后才信任转发头,否则限流 IP 可被伪造绕过
+_trust_proxy_raw = os.environ.get("TRUST_PROXY", "").strip().lower()
+if _trust_proxy_raw:
+    TRUST_PROXY = _trust_proxy_raw in {"1", "true", "yes"}
+else:
+    TRUST_PROXY = (
+        os.environ.get("RENDER", "").strip().lower() in {"1", "true"}
+        or bool(os.environ.get("RENDER_EXTERNAL_URL", "").strip())
+    )
 # 手动触发类接口(爬取/生成)的可选访问密钥;未配置时保持开放以兼容现有前端
 MANUAL_SECRET = os.environ.get("MANUAL_SECRET", "").strip()
 
@@ -193,7 +201,6 @@ _AI_RATE_LIMIT_PATHS = frozenset({
     "/api/pdf/check",
     "/api/pdf/questions/analyze",
     "/api/query/explain",
-    "/api/politics/explain",
     "/api/essay/review",
     "/api/essay/assist",
     "/api/essay/polish",
@@ -1569,9 +1576,69 @@ def politics_daily_bank():
     return jsonify(payload)
 
 
+_POLITICS_EXPLAIN_STYLES = {
+    "concise": {
+        "label": "极速速记版",
+        "max_tokens": 700,
+        "instructions": """请严格按以下 3 点极简输出（Markdown 格式，总字数控制在 180 字以内，适合考前速记）：
+1. **核心结论**：一句话点明正确项依据与考查文件/原理。
+2. **最大避坑点**：一句话指出最易误选干扰项的陷阱。
+3. **秒杀口诀**：给出 1 句顺口溜或关键词对应。""",
+    },
+    "standard": {
+        "label": "标准 4 点精讲",
+        "max_tokens": 1500,
+        "instructions": """请严格按以下 4 点精炼输出（Markdown 格式，总字数控制在 450 字以内）：
+1. **核心考点定位**：一句话指出考查的政策文件/理论原理。
+2. **正确项依据**：简明阐释正确选项的权威表述或逻辑依据。
+3. **逐项排雷**：逐条说明其余干扰项错在哪里（如偷换概念、绝对化、张冠李戴）。
+4. **考场秒杀技巧**：给出 1-2 句易混词区分或记忆口诀。""",
+    },
+    "deep": {
+        "label": "深度拓展版",
+        "max_tokens": 2200,
+        "instructions": """请按以下 4 部分做系统深讲（Markdown 格式，总字数控制在 750 字以内）：
+1. **政策原文与理论脉络**：交代该考点的出处背景、核心逻辑与关键词。
+2. **逐项深拆与陷阱归类**：逐个剖析 A/B/C/D 选项的对错依据及常见命题陷阱。
+3. **易混概念对比表**：用简洁 Markdown 表格对比本题最易混淆的 2-3 组概念。
+4. **高频延伸考点**：补充 2-3 个同类常考关联知识点，帮助举一反三。""",
+    },
+}
+
+
+def _render_safe_markdown(text: str) -> str:
+    """转义原始 HTML 标签后再渲染 Markdown，防止模型输出引入 XSS，同时规范列表/表格空行与换行。"""
+    escaped = html.escape((text or "").strip(), quote=False)
+    escaped = re.sub(r"(?m)^(&gt;)+\s?", lambda m: ">" * (len(m.group(0).strip()) // 4) + " ", escaped)
+    # DeepSeek 常在段落后直接换行写列表或表格(中间无空行)，补全空行以便 python-markdown 正确解析
+    lines = escaped.splitlines()
+    normalized = []
+    list_re = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+    table_re = re.compile(r"^\s*\|.+\|\s*$")
+    for line in lines:
+        if normalized:
+            prev = normalized[-1]
+            if prev.strip() and not list_re.match(prev) and list_re.match(line):
+                normalized.append("")
+            elif prev.strip() and not table_re.match(prev) and table_re.match(line):
+                normalized.append("")
+        normalized.append(line)
+    return markdown.markdown("\n".join(normalized), extensions=["tables", "fenced_code", "nl2br"])
+
+
+def _format_politics_options(options) -> str:
+    if not isinstance(options, dict):
+        return ""
+    return "\n".join(
+        f"{k}. {str(options.get(k, '') or '').strip()}"
+        for k in ("A", "B", "C", "D")
+        if str(options.get(k, "") or "").strip()
+    )
+
+
 @app.route("/api/politics/explain", methods=["POST"])
 def politics_explain():
-    """行测政治理论 AI 深度讲题（按题干+选项做缓存，多人共学共享缓存不重复耗额度）。"""
+    """行测政治理论 AI 深度讲题（支持多风格 + 缓存命中不计限流，多人共学共享缓存不重复耗额度）。"""
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):
         return jsonify({"error": "请求格式错误"}), 400
@@ -1579,22 +1646,29 @@ def politics_explain():
     options = data.get("options") if isinstance(data.get("options"), dict) else {}
     answer = str(data.get("answer", "") or "").strip().upper()
     user_choice = str(data.get("user_choice", "") or "").strip().upper()
+    style = str(data.get("style", "standard") or "standard").strip().lower()
+    force = bool(data.get("force", False))
+    if style not in _POLITICS_EXPLAIN_STYLES:
+        style = "standard"
     if not stem:
         return jsonify({"error": "缺少题干内容"}), 400
     if len(stem) > 1500:
         return jsonify({"error": "题干过长"}), 400
 
-    opts_text = "\n".join(
-        f"{k}. {str(options.get(k, '') or '').strip()}"
-        for k in ("A", "B", "C", "D")
-        if str(options.get(k, "") or "").strip()
-    )
-    cache_key = _review_cache_key("politics_explain", stem, opts_text, answer)
-    cached = _review_cache_get(cache_key)
-    if cached:
-        return jsonify({**cached, "cached": True})
+    opts_text = _format_politics_options(options)
+    cache_key = _review_cache_key("politics_explain_v2", style, stem, opts_text, answer)
+    if not force:
+        cached = _review_cache_get(cache_key)
+        if cached:
+            return jsonify({**cached, "style": style, "user_choice": user_choice, "cached": True})
 
-    prompt = f"""请以公考行测「政治理论」名师身份，对下面这道选择题做结构化深度讲题。
+    # 仅在缓存未命中、真正需要调大模型时才计入限流，避免多人读缓存误触 429
+    limited = _enforce_rate_limit("ai", AI_RATE_LIMIT_PER_HOUR)
+    if limited is not None:
+        return limited
+
+    style_cfg = _POLITICS_EXPLAIN_STYLES[style]
+    prompt = f"""请以公考行测「政治理论」名师身份，对下面这道选择题做结构化讲题。
 
 【题干】
 {stem}
@@ -1604,21 +1678,112 @@ def politics_explain():
 
 【参考答案】{answer or '请判断'}
 
-请严格按以下 4 点精炼输出（Markdown 格式，总字数控制在 450 字以内）：
-1. **核心考点定位**：一句话指出考查的政策文件/理论原理。
-2. **正确项依据**：简明阐释正确选项的权威表述或逻辑依据。
-3. **逐项排雷**：逐条说明其余干扰项错在哪里（如偷换概念、绝对化、张冠李戴）。
-4. **考场秒杀技巧**：给出 1-2 句易混词区分或记忆口诀。"""
+{style_cfg['instructions']}"""
 
     system = "你是资深公务员考试行测政治理论与时政命题研究专家，讲解严谨准确、直击干扰项陷阱、绝不编造文件表述。"
-    explanation = call_deepseek(prompt, system, timeout=90, max_tokens=1500, model=REVIEW_MODEL)
+    explanation = call_deepseek(
+        prompt,
+        system,
+        timeout=90,
+        max_tokens=style_cfg["max_tokens"],
+        model=REVIEW_MODEL,
+    )
     if not explanation or explanation.lstrip().startswith("AI调用失败:"):
         return jsonify({"error": explanation or "AI 讲题服务暂时不可用，请稍后重试"}), 502
 
+    cleaned = explanation.strip()
     result = {
-        "explanation": explanation.strip(),
-        "html": markdown.markdown(explanation.strip(), extensions=["tables", "fenced_code"]),
-        "user_choice": user_choice,
+        "explanation": cleaned,
+        "html": _render_safe_markdown(cleaned),
+        "style": style,
+    }
+    _review_cache_set(cache_key, result)
+    return jsonify({**result, "user_choice": user_choice, "cached": False})
+
+
+@app.route("/api/politics/followup", methods=["POST"])
+def politics_followup():
+    """行测政治理论单题 AI 追问（支持针对干扰项/易混点/变式题继续发问；通用首轮追问共享缓存不限流）。"""
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "请求格式错误"}), 400
+    stem = str(data.get("stem", "") or "").strip()
+    options = data.get("options") if isinstance(data.get("options"), dict) else {}
+    answer = str(data.get("answer", "") or "").strip().upper()
+    user_choice = str(data.get("user_choice", "") or "").strip().upper()
+    question = str(data.get("question", "") or "").strip()
+    initial_explanation = str(data.get("initial_explanation", "") or "").strip()[:1600]
+    raw_history = data.get("history") if isinstance(data.get("history"), list) else []
+
+    if not stem:
+        return jsonify({"error": "缺少题干内容"}), 400
+    if len(stem) > 1500:
+        return jsonify({"error": "题干过长"}), 400
+    if not question:
+        return jsonify({"error": "请输入要追问的问题"}), 400
+    if len(question) > 300:
+        return jsonify({"error": "追问内容请控制在 300 字以内"}), 400
+
+    history = []
+    for item in raw_history[-6:]:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role", "") or "").strip().lower()
+        content = str(item.get("content", "") or "").strip()[:800]
+        if role in {"user", "assistant"} and content:
+            history.append((role, content))
+
+    opts_text = _format_politics_options(options)
+    history_sig = "|".join(f"{r}:{c[:160]}" for r, c in history)
+    choice_sig = user_choice if any(k in question for k in ("我选", "我的选项", "错选", "选了")) else ""
+    cache_key = _review_cache_key("politics_followup_v1", stem, opts_text, answer, choice_sig, question, history_sig)
+    cached = _review_cache_get(cache_key)
+    if cached:
+        return jsonify({**cached, "cached": True})
+
+    limited = _enforce_rate_limit("ai", AI_RATE_LIMIT_PER_HOUR)
+    if limited is not None:
+        return limited
+
+    history_block = ""
+    if history:
+        lines = []
+        for role, content in history:
+            prefix = "考生追问" if role == "user" else "名师解答"
+            lines.append(f"- {prefix}：{content}")
+        history_block = "\n\n【此前追问记录】\n" + "\n".join(lines)
+
+    init_block = f"\n\n【已有基础讲解】\n{initial_explanation}" if initial_explanation else ""
+    choice_note = f"\n【考生作答】{user_choice}" if user_choice else ""
+
+    prompt = f"""请紧扣下面这道公考行测「政治理论」选择题，直接、精准回答考生的追问。
+
+【题干】
+{stem}
+
+【选项】
+{opts_text}
+
+【参考答案】{answer or '请判断'}{choice_note}{init_block}{history_block}
+
+【考生最新追问】
+{question}
+
+要求：
+1. 直接回应追问重点，不要重复照搬已有讲解；
+2. 权威严谨，不编造文件原文；
+3. 如考生要求对比，优先用简洁 Markdown 表格；如要求出同类变式题，请给出题干、A-D 选项、参考答案与简短解析；
+4. 控制在 450 字以内，条理清晰（Markdown 格式）。"""
+
+    system = "你是资深公务员考试行测政治理论辅导名师，擅长一针见血解答考生对易混选项、政策表述和同类考点的追问。"
+    reply = call_deepseek(prompt, system, timeout=90, max_tokens=1400, model=REVIEW_MODEL)
+    if not reply or reply.lstrip().startswith("AI调用失败:"):
+        return jsonify({"error": reply or "AI 追问服务暂时不可用，请稍后重试"}), 502
+
+    cleaned = reply.strip()
+    result = {
+        "reply": cleaned,
+        "html": _render_safe_markdown(cleaned),
     }
     _review_cache_set(cache_key, result)
     return jsonify({**result, "cached": False})
