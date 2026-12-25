@@ -169,3 +169,22 @@ def test_render_safe_markdown_preserves_blockquote_and_blocks_xss():
     assert "<img" not in rendered
     assert "&lt;img" in rendered
     assert "<br" in rendered
+
+
+def test_cross_worker_disk_cache_sync(tmp_path, monkeypatch):
+    cache_file = tmp_path / "review_cache.json"
+    monkeypatch.setattr(server, "_REVIEW_CACHE_FILE", str(cache_file))
+    monkeypatch.setattr(server, "_REVIEW_CACHE", {})
+    monkeypatch.setattr(server, "_REVIEW_CACHE_FILE_SIG", None)
+
+    # 模拟 Worker 1 写入缓存并落盘
+    server._review_cache_set("k_shared", {"explanation": "跨进程共享内容"}, ttl=3600)
+    assert cache_file.exists()
+
+    # 模拟 Worker 2 初始内存为空且未读过最新磁盘签名
+    monkeypatch.setattr(server, "_REVIEW_CACHE", {})
+    monkeypatch.setattr(server, "_REVIEW_CACHE_FILE_SIG", None)
+
+    hit = server._review_cache_get("k_shared")
+    assert hit == {"explanation": "跨进程共享内容"}
+

@@ -1071,25 +1071,30 @@ _GUIDANCE_CACHE = {"key": None, "content": ""}
 
 
 # 批改缓存:完全相同的输入在 TTL 内直接返回,重复提交/重复练习秒回。
-# 内存 + 磁盘双写(原子落盘、启动加载),重启进程不丢审题/批改结果。
+# 内存 + 磁盘双写(原子落盘、多 worker 按 mtime 合并同步),重启进程或跨 Gunicorn worker 不丢缓存。
 _REVIEW_CACHE = {}
 _REVIEW_CACHE_LOCK = threading.Lock()
 _REVIEW_CACHE_FILE = os.path.join(DATA_DIR, "review_cache.json")
+_REVIEW_CACHE_FILE_SIG = None
 _REVIEW_CACHE_TTL = int(os.environ.get("REVIEW_CACHE_TTL", "600"))
 # 审题要点缓存:同一试卷换作答复用时复用,价值高,用长 TTL
 _PREPARE_CACHE_TTL = int(os.environ.get("PREPARE_CACHE_TTL", "86400"))
-_REVIEW_CACHE_MAX = int(os.environ.get("REVIEW_CACHE_MAX", "80"))
+# 政治理论单题 AI 讲题/快捷追问稳定性高,默认共享 7 天
+_POLITICS_AI_CACHE_TTL = int(os.environ.get("POLITICS_AI_CACHE_TTL", str(7 * 86400)))
+_REVIEW_CACHE_MAX = int(os.environ.get("REVIEW_CACHE_MAX", "400"))
 
 
-def _load_review_cache():
-    """启动时从磁盘加载持久化缓存,丢弃已过期条目。"""
+def _read_review_cache_disk():
+    """读取磁盘缓存中未过期的条目，返回 (sig, dict)。"""
     try:
+        st = os.stat(_REVIEW_CACHE_FILE)
+        sig = (st.st_mtime_ns, st.st_size)
         with open(_REVIEW_CACHE_FILE, "r", encoding="utf-8") as f:
             raw = json.load(f)
     except (OSError, ValueError):
-        return
+        return None, {}
     if not isinstance(raw, dict):
-        return
+        return sig, {}
     now = time.time()
     loaded = {}
     for key, entry in raw.items():
@@ -1102,29 +1107,77 @@ def _load_review_cache():
             continue
         if exp > now:
             loaded[key] = (ts, entry["payload"], exp)
+    return sig, loaded
+
+
+def _sync_review_cache_from_disk(force: bool = False):
+    """检测磁盘缓存文件变化并合并其他 worker 写入的新条目。"""
+    global _REVIEW_CACHE_FILE_SIG
+    try:
+        st = os.stat(_REVIEW_CACHE_FILE)
+        sig = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return 0
+    if not force and sig == _REVIEW_CACHE_FILE_SIG:
+        return 0
+    disk_sig, loaded = _read_review_cache_disk()
+    if disk_sig is None:
+        return 0
+    merged = 0
     with _REVIEW_CACHE_LOCK:
         for key, entry in loaded.items():
-            _REVIEW_CACHE[key] = entry
-    if loaded:
-        print(f"[CACHE] 已加载 {len(loaded)} 条批改缓存")
+            cur = _REVIEW_CACHE.get(key)
+            if cur is None or entry[2] > cur[2]:
+                _REVIEW_CACHE[key] = entry
+                merged += 1
+        _REVIEW_CACHE_FILE_SIG = disk_sig
+    return merged
+
+
+def _load_review_cache():
+    """启动时从磁盘加载持久化缓存,丢弃已过期条目。"""
+    count = _sync_review_cache_from_disk(force=True)
+    if count:
+        print(f"[CACHE] 已加载 {count} 条批改缓存")
 
 
 def _save_review_cache():
-    """原子落盘:先写临时文件再 rename,避免写一半损坏。"""
-    with _REVIEW_CACHE_LOCK:
-        snapshot = dict(_REVIEW_CACHE)
+    """原子落盘:合并磁盘上其他 worker 的条目后写入唯一临时文件再 rename,避免多 worker 互相覆盖。"""
+    global _REVIEW_CACHE_FILE_SIG
+    _, disk_loaded = _read_review_cache_disk()
     now = time.time()
-    data = {}
-    for key, (ts, payload, exp) in snapshot.items():
-        if exp > now:
-            data[key] = {"ts": ts, "exp": exp, "payload": payload}
+    with _REVIEW_CACHE_LOCK:
+        merged = dict(disk_loaded)
+        for key, entry in _REVIEW_CACHE.items():
+            if entry[2] > now:
+                cur = merged.get(key)
+                if cur is None or entry[2] >= cur[2]:
+                    merged[key] = entry
+        if len(merged) > _REVIEW_CACHE_MAX:
+            keep_keys = sorted(merged.keys(), key=lambda k: merged[k][0], reverse=True)[:_REVIEW_CACHE_MAX]
+            merged = {k: merged[k] for k in keep_keys}
+        _REVIEW_CACHE.clear()
+        _REVIEW_CACHE.update(merged)
+        snapshot = dict(merged)
+    data = {
+        key: {"ts": ts, "exp": exp, "payload": payload}
+        for key, (ts, payload, exp) in snapshot.items()
+        if exp > now
+    }
+    tmp = f"{_REVIEW_CACHE_FILE}.{os.getpid()}.{threading.get_ident()}.tmp"
     try:
-        tmp = _REVIEW_CACHE_FILE + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
         os.replace(tmp, _REVIEW_CACHE_FILE)
+        st = os.stat(_REVIEW_CACHE_FILE)
+        _REVIEW_CACHE_FILE_SIG = (st.st_mtime_ns, st.st_size)
     except OSError as e:
         print(f"[CACHE] 落盘失败: {e}")
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
 
 
 def _review_cache_key(*parts) -> str:
@@ -1132,21 +1185,27 @@ def _review_cache_key(*parts) -> str:
 
 
 def _review_cache_get(key: str):
+    now = time.time()
     with _REVIEW_CACHE_LOCK:
         entry = _REVIEW_CACHE.get(key)
-        if not entry:
-            return None
-        if time.time() > entry[2]:
+        if entry:
+            if now <= entry[2]:
+                return entry[1]
             _REVIEW_CACHE.pop(key, None)
-            return None
-        return entry[1]
+    # 内存未命中时检查磁盘(捕获其他 Gunicorn worker 刚写入的共享缓存)
+    if _sync_review_cache_from_disk():
+        with _REVIEW_CACHE_LOCK:
+            entry = _REVIEW_CACHE.get(key)
+            if entry and time.time() <= entry[2]:
+                return entry[1]
+    return None
 
 
 def _review_cache_set(key: str, value, ttl: int = None):
     if ttl is None:
         ttl = _REVIEW_CACHE_TTL
     with _REVIEW_CACHE_LOCK:
-        _REVIEW_CACHE[key] = (time.monotonic(), value, time.time() + ttl)
+        _REVIEW_CACHE[key] = (time.time(), value, time.time() + ttl)
         if len(_REVIEW_CACHE) > _REVIEW_CACHE_MAX:
             oldest = min(_REVIEW_CACHE, key=lambda k: _REVIEW_CACHE[k][0])
             _REVIEW_CACHE.pop(oldest, None)
@@ -1697,7 +1756,7 @@ def politics_explain():
         "html": _render_safe_markdown(cleaned),
         "style": style,
     }
-    _review_cache_set(cache_key, result)
+    _review_cache_set(cache_key, result, ttl=_POLITICS_AI_CACHE_TTL)
     return jsonify({**result, "user_choice": user_choice, "cached": False})
 
 
@@ -1785,7 +1844,7 @@ def politics_followup():
         "reply": cleaned,
         "html": _render_safe_markdown(cleaned),
     }
-    _review_cache_set(cache_key, result)
+    _review_cache_set(cache_key, result, ttl=_POLITICS_AI_CACHE_TTL)
     return jsonify({**result, "cached": False})
 
 
