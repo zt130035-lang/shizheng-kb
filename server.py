@@ -1508,10 +1508,15 @@ def _parse_daily_report_quizzes(content: str, date_str: str) -> list:
         answer = ans_match.group(1) if ans_match else ""
         if not (stem and len(options) == 4 and answer in options):
             continue
+        exp_match = re.search(r"解析[：:]\s*(.+)", block, re.DOTALL)
+        parsed_exp = re.sub(r"\s+", " ", exp_match.group(1)).strip()[:360] if exp_match else ""
         qid = "daily_" + hashlib.md5(stem.encode("utf-8")).hexdigest()[:10]
-        analysis = f"本题选自 {date_str} 每日时政考点日报随堂测验，正确答案为 {answer}（{options[answer]}）。"
-        if core_points:
-            analysis += f"\n当日背景要点：{core_points}"
+        if parsed_exp:
+            analysis = f"{parsed_exp}\n（源自 {date_str} 每日时政考点日报）"
+        else:
+            analysis = f"本题选自 {date_str} 每日时政考点日报随堂测验，正确答案为 {answer}（{options[answer]}）。"
+            if core_points:
+                analysis += f"\n当日背景要点：{core_points}"
         parsed.append({
             "id": qid,
             "module": "daily_auto",
@@ -1683,17 +1688,37 @@ def run_crawl_pipeline(log_prefix: str = "CRAWL", push_morning_card: bool = Fals
 
 💪 **【今日随堂测验】**
 
-请生成2道与今日时政相关的单选题：
+请紧扣今日时政与公考行测「政治理论」考纲，生成5道高质量单选题（每题必须有4个选项A/B/C/D、明确单一答案及1-2句简明解析）：
 
 **题目1**
 [问题]
 A. [选项1]  B. [选项2]  C. [选项3]  D. [选项4]
 答案：[_]
+解析：[1-2句核心依据]
 
 **题目2**
 [问题]
 A. [选项1]  B. [选项2]  C. [选项3]  D. [选项4]
 答案：[_]
+解析：[1-2句核心依据]
+
+**题目3**
+[问题]
+A. [选项1]  B. [选项2]  C. [选项3]  D. [选项4]
+答案：[_]
+解析：[1-2句核心依据]
+
+**题目4**
+[问题]
+A. [选项1]  B. [选项2]  C. [选项3]  D. [选项4]
+答案：[_]
+解析：[1-2句核心依据]
+
+**题目5**
+[问题]
+A. [选项1]  B. [选项2]  C. [选项3]  D. [选项4]
+答案：[_]
+解析：[1-2句核心依据]
 """
     report = call_deepseek(report_prompt, "你是一个公考时政分析专家。请严格按照要求的格式输出分析结果。")
     report_path = os.path.join(DAILY_REPORTS_DIR, f"daily_news_{today}.md")
