@@ -125,13 +125,48 @@ DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-chat")
 # PREPARE_MODEL 用于审题/要点提取(默认跟随 REVIEW_MODEL,可配 glm-4-flash 等快模型)
 REVIEW_MODEL = os.environ.get("REVIEW_MODEL", DEEPSEEK_MODEL)
 PREPARE_MODEL = os.environ.get("PREPARE_MODEL", REVIEW_MODEL)
-EMBEDDING_MODEL = "BAAI/bge-m3"
-EMBEDDING_API_URL = "https://api.siliconflow.cn/v1/embeddings"
-RERANK_MODEL = "BAAI/bge-reranker-v2-m3"
-RERANK_API_URL = "https://api.siliconflow.cn/v1/rerank"
 VISION_MODEL = os.environ.get("VISION_MODEL", "Qwen/Qwen3-VL-8B-Instruct")
 VISION_API_URL = os.environ.get("VISION_API_URL", "https://api.siliconflow.cn/v1/chat/completions")
 VISION_MAX_TOKENS = int(os.environ.get("VISION_MAX_TOKENS", "6144"))
+
+# 嵌入配置：支持 EMBEDDING_API_KEY / EMBEDDING_API_URL / EMBEDDING_MODEL 环境变量；
+# 未显式配置时，若视觉或对话端点已指向阿里百炼 DashScope，则自动复用百炼 Key 走 text-embedding-v3（1024 维）
+_DASHSCOPE_EMBED_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1/embeddings"
+_dashscope_key = ""
+if VISION_API_KEY and "dashscope.aliyuncs.com" in VISION_API_URL:
+    _dashscope_key = VISION_API_KEY
+elif DEEPSEEK_API_KEY and "dashscope.aliyuncs.com" in DEEPSEEK_API_URL:
+    _dashscope_key = DEEPSEEK_API_KEY
+
+if any(os.environ.get(k) for k in ("EMBEDDING_API_KEY", "EMBEDDING_API_URL", "EMBEDDING_MODEL")):
+    EMBEDDING_API_KEY = os.environ.get("EMBEDDING_API_KEY") or _dashscope_key or SILICONFLOW_API_KEY
+    EMBEDDING_API_URL = os.environ.get("EMBEDDING_API_URL") or (
+        _DASHSCOPE_EMBED_URL if _dashscope_key and not SILICONFLOW_API_KEY else "https://api.siliconflow.cn/v1/embeddings"
+    )
+    EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL") or (
+        "text-embedding-v3" if "dashscope.aliyuncs.com" in EMBEDDING_API_URL else "BAAI/bge-m3"
+    )
+elif _dashscope_key:
+    EMBEDDING_API_KEY = _dashscope_key
+    EMBEDDING_API_URL = _DASHSCOPE_EMBED_URL
+    EMBEDDING_MODEL = "text-embedding-v3"
+else:
+    EMBEDDING_API_KEY = SILICONFLOW_API_KEY
+    EMBEDDING_API_URL = "https://api.siliconflow.cn/v1/embeddings"
+    EMBEDDING_MODEL = "BAAI/bge-m3"
+
+EMBEDDING_DIMENSIONS = int(os.environ.get("EMBEDDING_DIMENSIONS", "1024"))
+EMBEDDING_BATCH_SIZE = int(
+    os.environ.get("EMBEDDING_BATCH_SIZE", "10" if "dashscope.aliyuncs.com" in EMBEDDING_API_URL else "32")
+)
+
+# Rerank 仅在显式配置 RERANK_API_KEY 或走硅基流动嵌入时启用，避免失效旧 Key 拖慢检索
+RERANK_API_KEY = os.environ.get(
+    "RERANK_API_KEY",
+    "" if "dashscope.aliyuncs.com" in EMBEDDING_API_URL else SILICONFLOW_API_KEY,
+)
+RERANK_MODEL = os.environ.get("RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
+RERANK_API_URL = os.environ.get("RERANK_API_URL", "https://api.siliconflow.cn/v1/rerank")
 
 # 仅当部署在可信代理(如 Cloudflare)后才信任转发头,否则限流 IP 可被伪造绕过
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "").strip().lower() in {"1", "true", "yes"}
@@ -301,6 +336,7 @@ def api_health():
             "review": REVIEW_MODEL,
             "prepare": PREPARE_MODEL,
             "vision": VISION_MODEL,
+            "embedding": EMBEDDING_MODEL,
         },
         "limits": {
             "essay_max_chars": ESSAY_MAX_CHARS,
@@ -516,15 +552,15 @@ def git_sync_to_github(message: str = "auto: sync data"):
         return False
 
 def get_embedding(texts: List[str]) -> List[List[float]]:
-    """调用SiliconFlow获取文本向量。带本地缓存(按文本md5)与指数退避重试。"""
+    """调用配置的 OpenAI 兼容嵌入接口（阿里百炼/SiliconFlow 等）获取文本向量。带本地缓存与分批重试。"""
     if not texts:
         return []
-    # 本地只配了对话模型时没有嵌入密钥,直接返回空让调用方降级,不做无谓重试
-    if not SILICONFLOW_API_KEY:
+    # 未配置嵌入密钥时直接返回空让调用方降级,不做无谓重试
+    if not EMBEDDING_API_KEY:
         return []
 
-    # 先查缓存，命中的直接复用，未命中的才请求
-    keys = [hashlib.md5(t.encode("utf-8")).hexdigest() for t in texts]
+    # 先查缓存（包含模型名避免切换模型时混用），命中的直接复用，未命中的才请求
+    keys = [hashlib.md5(f"{EMBEDDING_MODEL}\0{t}".encode("utf-8")).hexdigest() for t in texts]
     cached = {}
     misses, miss_idx = [], []
     with _EMBED_CACHE_LOCK:
@@ -549,34 +585,50 @@ def get_embedding(texts: List[str]) -> List[List[float]]:
 
 
 def _embedding_request(texts: List[str]) -> List[List[float]]:
-    """实际发起嵌入请求，失败时指数退避重试。"""
+    """按提供商批次上限分批发起嵌入请求（如百炼单次上限 10 条），失败时指数退避重试。"""
     headers = {
-        "Authorization": f"Bearer {SILICONFLOW_API_KEY}",
+        "Authorization": f"Bearer {EMBEDDING_API_KEY}",
         "Content-Type": "application/json"
     }
-    payload = {"model": EMBEDDING_MODEL, "input": texts, "encoding_format": "float"}
-    last_err = None
-    for attempt in range(3):
-        try:
-            resp = requests.post(EMBEDDING_API_URL, headers=headers, json=payload, timeout=30)
-            resp.raise_for_status()
-            return [item["embedding"] for item in resp.json()["data"]]
-        except Exception as e:
-            last_err = e
-            if attempt < 2:
-                time.sleep(1.5 * (2 ** attempt))  # 1.5s, 3s
-    print(f"[Embedding Error] {last_err}")
-    return []
+    batch_size = max(1, EMBEDDING_BATCH_SIZE)
+    all_embeddings: List[List[float]] = []
+    for start in range(0, len(texts), batch_size):
+        batch = texts[start:start + batch_size]
+        payload = {"model": EMBEDDING_MODEL, "input": batch, "encoding_format": "float"}
+        if "dashscope.aliyuncs.com" in EMBEDDING_API_URL and EMBEDDING_DIMENSIONS > 0:
+            payload["dimensions"] = EMBEDDING_DIMENSIONS
+        last_err = None
+        batch_result = None
+        for attempt in range(3):
+            try:
+                resp = requests.post(EMBEDDING_API_URL, headers=headers, json=payload, timeout=30)
+                if resp.status_code in (401, 403):
+                    print(f"[Embedding Error] auth failed status={resp.status_code} model={EMBEDDING_MODEL}")
+                    return []
+                resp.raise_for_status()
+                items = resp.json().get("data") or []
+                items = sorted(items, key=lambda item: item.get("index", 0))
+                batch_result = [item["embedding"] for item in items]
+                break
+            except Exception as e:
+                last_err = e
+                if attempt < 2:
+                    time.sleep(1.5 * (2 ** attempt))  # 1.5s, 3s
+        if not batch_result or len(batch_result) != len(batch):
+            print(f"[Embedding Error] {last_err}")
+            return []
+        all_embeddings.extend(batch_result)
+    return all_embeddings
 
 
 def rerank_documents(query: str, documents: List[str], top_n: int = 5) -> List[dict]:
-    """用SiliconFlow rerank模型对候选文档重排序。
+    """用 rerank 模型对候选文档重排序。
     返回 [{'index': 原始下标, 'score': 相关性分数}, ...] 按分数降序。
-    失败时返回空列表，调用方应回退到原始向量顺序。"""
-    if not documents:
+    未配置 RERANK_API_KEY 或失败时返回空列表，调用方应回退到原始向量顺序。"""
+    if not documents or not RERANK_API_KEY:
         return []
     headers = {
-        "Authorization": f"Bearer {SILICONFLOW_API_KEY}",
+        "Authorization": f"Bearer {RERANK_API_KEY}",
         "Content-Type": "application/json"
     }
     payload = {
@@ -588,6 +640,9 @@ def rerank_documents(query: str, documents: List[str], top_n: int = 5) -> List[d
     for attempt in range(3):
         try:
             resp = requests.post(RERANK_API_URL, headers=headers, json=payload, timeout=30)
+            if resp.status_code in (401, 403):
+                print(f"[Rerank Error] auth failed status={resp.status_code}")
+                return []
             resp.raise_for_status()
             results = resp.json().get("results", [])
             return [{"index": r["index"], "score": round(r.get("relevance_score", 0.0), 4)} for r in results]
@@ -4971,11 +5026,16 @@ def debug_embedding():
     try:
         result = get_embedding([test_text])
         if result:
-            return jsonify({"success": True, "dim": len(result[0]), "first_5": result[0][:5]})
+            return jsonify({
+                "success": True,
+                "model": EMBEDDING_MODEL,
+                "dim": len(result[0]),
+                "first_5": result[0][:5],
+            })
         else:
-            return jsonify({"success": False, "error": "返回空结果"})
+            return jsonify({"success": False, "model": EMBEDDING_MODEL, "error": "返回空结果"})
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)})
+        return jsonify({"success": False, "model": EMBEDDING_MODEL, "error": str(e)})
 
 
 @app.route("/api/sync-github", methods=["POST", "GET"])
