@@ -1,0 +1,73 @@
+{
+  "id": "2022-guizhou",
+  "year": 2022,
+  "paper": "贵州省考",
+  "title": "2022年贵州省公务员考试申论（A类）",
+  "exam_date": "2022-03-26",
+  "materials": "【主题导览】2022年贵州省考申论A类（满分150分）围绕“城、乡、人”城乡融合与产业转型展开。\n1. 给定资料1：讲述G省新动能制造业迅猛发展，依靠政策引导、科研平台建设、产业链协同、数字化赋能与人才集聚实现跨越升级。\n2. 给定资料2：讲述返乡青年“小周”扎根乡村，利用电商直播、文创设计和农旅融合，把乡村优质特产与生态文化推向城市消费市场，成为连接城乡的纽带。\n3. 给定资料3：反映J省传统纺织服装企业面临原材料及用工成本上涨、原创设计不足、同质化竞争、融资难及外贸订单波动等困境。\n4. 给定资料4：围绕新型城镇化与乡村振兴协同推进，探讨城市、乡村与“人”的双向奔赴和共同现代化。",
+  "source": "公开考试回忆版整理（2022年3·26多省联考贵州A类）：聚焦G省新动能制造业、小周连接城乡、J省纺织服装企业困境与“城、乡、人”融合发展；完整阅读材料待导入补齐。",
+  "source_url": "",
+  "verified": false,
+  "questions": [
+    {
+      "id": "1",
+      "no": 1,
+      "type": "归纳概括",
+      "task": "根据给定资料1，概括G省新动能制造业迅猛发展的主要原因。（20分）\n要求：全面、准确、有条理，不超过300字。",
+      "max_score": 20,
+      "material_ref": "给定资料1",
+      "reference_answer": "",
+      "answer_kind": "",
+      "answer_source": "",
+      "analysis": "",
+      "score_points": [],
+      "structure": [],
+      "imitate_tips": ""
+    },
+    {
+      "id": "2",
+      "no": 2,
+      "type": "归纳概括",
+      "task": "根据给定资料2，概括“小周”是如何做好连接城乡纽带的。（20分）\n要求：准确、全面、简明扼要，不超过300字。",
+      "max_score": 20,
+      "material_ref": "给定资料2",
+      "reference_answer": "",
+      "answer_kind": "",
+      "answer_source": "",
+      "analysis": "",
+      "score_points": [],
+      "structure": [],
+      "imitate_tips": ""
+    },
+    {
+      "id": "3",
+      "no": 3,
+      "type": "提出对策",
+      "task": "请根据给定资料3，梳理J省纺织服装企业当前遇到的主要问题，并提出有针对性的解决措施。（40分）\n要求：问题梳理全面准确，措施具体可行、有针对性，不超过450字。",
+      "max_score": 40,
+      "material_ref": "给定资料3",
+      "reference_answer": "",
+      "answer_kind": "",
+      "answer_source": "",
+      "analysis": "",
+      "score_points": [],
+      "structure": [],
+      "imitate_tips": ""
+    },
+    {
+      "id": "4",
+      "no": 4,
+      "type": "大作文",
+      "task": "请以“城、乡、人”为主题，结合给定资料，联系实际，自选角度，自拟题目，写一篇文章。（70分）\n要求：观点明确，见解深刻，论证充分，语言流畅，1000~1200字。",
+      "max_score": 70,
+      "material_ref": "给定资料全篇",
+      "reference_answer": "",
+      "answer_kind": "",
+      "answer_source": "",
+      "analysis": "",
+      "score_points": [],
+      "structure": [],
+      "imitate_tips": ""
+    }
+  ]
+}

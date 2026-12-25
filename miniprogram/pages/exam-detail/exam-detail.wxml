@@ -8,7 +8,7 @@
 
   <block wx:if="{{!loading && !error && paper}}">
     <view class="hero">
-      <view class="hero-title">{{paper.year}} 国考 · {{paper.paper}}卷</view>
+      <view class="hero-title">{{paper.year}}年 · {{paper.paper}}卷</view>
       <view class="hero-subtitle">{{paper.title}}</view>
       <view class="hero-note">{{paper.sourceText}}</view>
     </view>
@@ -69,6 +69,12 @@
         <button class="btn secondary btn-inline" wx:if="{{current.reference_answer && current.answer_kind !== 'imported' && current.answer_kind !== 'official'}}" bindtap="generateAnswer" disabled="{{generating}}">{{generating ? '生成中…' : '重新生成'}}</button>
       </view>
       <view class="ai-disclaimer" wx:if="{{current.answer_kind === 'ai'}}">AI 参照答案按申论评分规则生成，不是官方标准答案，仅供仿写参考。</view>
+    </view>
+
+    <view class="section card analysis-card" wx:if="{{current && current.analysis}}">
+      <view class="section-title">答案解析</view>
+      <view class="divider"></view>
+      <view class="analysis-body">{{current.analysis}}</view>
     </view>
 
     <view class="section card" wx:if="{{current && current.score_points.length}}">

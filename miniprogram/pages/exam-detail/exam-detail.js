@@ -43,6 +43,7 @@ function normalizeQuestion(question, index) {
     answer_kind: String(item.answer_kind || ''),
     answer_source: String(item.answer_source || ''),
     answerLabel: answerLabel(item.answer_kind),
+    analysis: String(item.analysis || ''),
     score_points: Array.isArray(item.score_points) ? item.score_points.filter(Boolean) : [],
     structure: Array.isArray(item.structure) ? item.structure.filter(Boolean) : [],
     imitate_tips: String(item.imitate_tips || '')
@@ -152,25 +153,27 @@ Page({
     const force = this.data.answeredCount >= questions.length
     this._submitting = true
     wx.showLoading({ title: '提交生成任务', mask: true })
+    let toast = null
     try {
       const body = await api.generateExamPaperAnswers(this.data.paperId, force)
       if (!body || body.error) {
-        wx.showToast({ title: String((body && body.error) || '提交失败').slice(0, 28), icon: 'none' })
+        toast = { title: String((body && body.error) || '提交失败').slice(0, 28), icon: 'none' }
         return
       }
       this._lastJobStamp = ''
       if (!body.started) {
         this.applyJob(body.job || {})
-        if (body.message) wx.showToast({ title: String(body.message).slice(0, 28), icon: 'none' })
+        if (body.message) toast = { title: String(body.message).slice(0, 28), icon: 'none' }
         return
       }
       this.applyJob(body.job || { status: 'running', total: questions.length, done: 0 })
-      wx.showToast({ title: '已开始生成', icon: 'success' })
+      toast = { title: '已开始生成', icon: 'success' }
     } catch (err) {
-      wx.showToast({ title: String((err && err.message) || err || '提交失败').slice(0, 28), icon: 'none' })
+      toast = { title: String((err && err.message) || err || '提交失败').slice(0, 28), icon: 'none' }
     } finally {
       wx.hideLoading()
       this._submitting = false
+      if (toast) wx.showToast(toast)
     }
   },
 
@@ -205,7 +208,7 @@ Page({
         error: ''
       })
       this.setCurrent(index)
-      const title = `${paper.year || ''} 国考真题`
+      const title = `${paper.year || ''} ${paper.paper || '申论真题'}`
       if (paper.year) wx.setNavigationBarTitle({ title })
       this.checkJob()
     } catch (err) {
@@ -226,6 +229,7 @@ Page({
       currentIndex: safeIndex,
       current: questions[safeIndex],
       materialOpen: false,
+      aiBusy: false,
       aiHtml: '',
       aiText: '',
       aiError: '',
@@ -255,30 +259,37 @@ Page({
   async generateAnswer() {
     const current = this.data.current
     if (!current || this.data.generating) return
+    const targetId = current.id
     this.setData({ generating: true })
     wx.showLoading({ title: '生成参照答案', mask: true })
+    let toast = null
     try {
-      // 导入/官方答案不覆盖，只有 AI 答案才允许强制重生成
-      const force = current.answer_kind !== 'imported' && current.answer_kind !== 'official'
-      const body = await api.generateExamAnswer(this.data.paperId, current.id, force)
+      // 无答案时走缓存优先(force=false);仅已有 AI 答案时才强制重生成,官方/导入答案不覆盖
+      const force = Boolean(current.reference_answer) && current.answer_kind === 'ai'
+      const body = await api.generateExamAnswer(this.data.paperId, targetId, force)
       if (!body || body.error) {
-        wx.showToast({ title: String((body && body.error) || '生成失败').slice(0, 28), icon: 'none' })
+        toast = { title: String((body && body.error) || '生成失败').slice(0, 28), icon: 'none' }
         return
       }
-      const question = normalizeQuestion(body.question || current, this.data.currentIndex)
       const questions = this.data.questions.slice()
-      questions[this.data.currentIndex] = question
+      const targetIndex = questions.findIndex(item => item.id === targetId)
+      if (targetIndex < 0) return
+      const question = normalizeQuestion(body.question || questions[targetIndex], targetIndex)
+      questions[targetIndex] = question
       this.setData({
         questions,
         answeredCount: questions.filter(item => item.reference_answer).length
       })
-      this.setCurrent(this.data.currentIndex)
-      wx.showToast({ title: body.cached ? '已读取缓存答案' : '已生成参照答案', icon: 'success' })
+      if (this.data.current && this.data.current.id === targetId) {
+        this.setCurrent(targetIndex)
+      }
+      toast = { title: body.cached ? '已读取缓存答案' : '已生成参照答案', icon: 'success' }
     } catch (err) {
-      wx.showToast({ title: String((err && err.message) || err || '生成失败').slice(0, 28), icon: 'none' })
+      toast = { title: String((err && err.message) || err || '生成失败').slice(0, 28), icon: 'none' }
     } finally {
       wx.hideLoading()
       this.setData({ generating: false })
+      if (toast) wx.showToast(toast)
     }
   },
 
@@ -290,6 +301,9 @@ Page({
     if (!current.reference_answer) {
       return wx.showToast({ title: '请先生成或导入参考答案', icon: 'none' })
     }
+    const targetId = current.id
+    const reqSeq = (this._imitateSeq || 0) + 1
+    this._imitateSeq = reqSeq
     this.setData({
       aiBusy: true,
       aiModeLabel: MODE_LABELS[mode] || '仿写示范',
@@ -300,9 +314,12 @@ Page({
     try {
       const body = await api.imitateExam({
         paper_id: this.data.paperId,
-        qid: current.id,
+        qid: targetId,
         mode
       })
+      if (this._imitateSeq !== reqSeq || !this.data.current || this.data.current.id !== targetId) {
+        return
+      }
       if (!body || body.error) {
         this.setData({ aiError: String((body && body.error) || '生成失败，请稍后重试') })
         return
@@ -314,9 +331,12 @@ Page({
       })
       wx.pageScrollTo({ scrollTop: 99999, duration: 260 })
     } catch (err) {
+      if (this._imitateSeq !== reqSeq || !this.data.current || this.data.current.id !== targetId) {
+        return
+      }
       this.setData({ aiError: String((err && err.message) || err || '生成失败，请稍后重试') })
     } finally {
-      this.setData({ aiBusy: false })
+      if (this._imitateSeq === reqSeq) this.setData({ aiBusy: false })
     }
   },
 

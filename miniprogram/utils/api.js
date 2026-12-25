@@ -1,4 +1,4 @@
-const { uploadTo, getJson, postJson, getBaseUrl } = require('./request')
+const { uploadTo, getJson, postJson, getBaseUrl, ensureUserId, friendlyError, decodeUtf8 } = require('./request')
 
 module.exports = {
   reviewEssayImage: (path, data, onProgress) => uploadTo('/api/essay/image-review', path, data || {}, 'file', 240000, onProgress),
@@ -12,13 +12,22 @@ module.exports = {
       data: data || {},
       timeout: 120000,
       responseType: 'arraybuffer',
-      header: { 'content-type': 'application/json' },
+      header: { 'content-type': 'application/json', 'X-User-Id': ensureUserId() },
       success(res) {
         if (res.statusCode >= 200 && res.statusCode < 300) return resolve(res.data)
-        const body = res.data || {}
-        reject(new Error(body.error || body.message || '导出失败'))
+        let body = {}
+        if (res.data instanceof ArrayBuffer) {
+          try { body = JSON.parse(decodeUtf8(res.data) || '{}') } catch (e) { body = {} }
+        } else if (res.data && typeof res.data === 'object') {
+          body = res.data
+        }
+        reject(new Error(friendlyError(res.statusCode, body) || '导出失败'))
       },
-      fail: reject
+      fail(err) {
+        const errMsg = String((err && err.errMsg) || err || '')
+        const isTimeout = errMsg.toLowerCase().includes('timeout')
+        reject(new Error(isTimeout ? '导出超时，请稍后重试' : '网络请求失败'))
+      }
     })
   }),
   reviewEssaySet: (path, data, onProgress) => uploadTo('/api/essay/full-review', path, data || {}, 'file', 480000, onProgress),

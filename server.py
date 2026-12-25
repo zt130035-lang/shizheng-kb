@@ -3855,6 +3855,7 @@ _EXAM_ANSWER_FIELDS = (
     "reference_answer",
     "answer_kind",
     "answer_source",
+    "analysis",
     "score_points",
     "structure",
     "imitate_tips",
@@ -3869,6 +3870,7 @@ _EXAM_QUESTION_VIEW_FIELDS = (
     "reference_answer",
     "answer_kind",
     "answer_source",
+    "analysis",
     "score_points",
     "structure",
     "imitate_tips",
@@ -3883,6 +3885,12 @@ _EXAM_PAPER_SLUGS = {
     "市地级": "shidiji",
     "地市级": "dishi",
     "地市及以下": "dishi",
+    "贵州省考": "guizhou",
+    "贵州省考A类": "guizhou-a",
+    "贵州省考B类": "guizhou-b",
+    "贵州A类": "guizhou-a",
+    "贵州B类": "guizhou-b",
+    "贵州统考": "guizhou",
 }
 # 多请求并发写同一份 answers/imported 文件时串行化
 _EXAM_BANK_LOCK = threading.Lock()
@@ -3896,11 +3904,14 @@ def _is_valid_exam_id(value) -> bool:
 
 
 def _exam_text(value) -> str:
-    """把任意值规范成去空白字符串,None 视为空串。"""
+    """把任意值规范成去空白字符串,None 视为空串;列表按换行拼接避免出现 ['...']。"""
     if value is None:
         return ""
     if isinstance(value, str):
         return value.strip()
+    if isinstance(value, (list, tuple)):
+        parts = [_exam_text(item) for item in value]
+        return "\n".join(part for part in parts if part)
     return str(value).strip()
 
 
@@ -4003,6 +4014,7 @@ def _normalize_exam_question(raw, fallback_no: int) -> dict:
         "reference_answer": _exam_text(raw.get("reference_answer")),
         "answer_kind": kind,
         "answer_source": _exam_text(raw.get("answer_source")),
+        "analysis": _exam_text(raw.get("analysis")),
         "score_points": _exam_text_list(raw.get("score_points")),
         "structure": _exam_text_list(raw.get("structure")),
         "imitate_tips": _exam_text(raw.get("imitate_tips")),
@@ -4156,7 +4168,11 @@ def _exam_paper_summary(paper: dict) -> dict:
     total_score = int(total_score) if float(total_score).is_integer() else round(total_score, 1)
     answered_count = 0
     ai_answered_count = 0
+    types = []
     for question in questions:
+        qtype = _exam_text(question.get("type"))
+        if qtype and qtype not in types:
+            types.append(qtype)
         if not _exam_text(question.get("reference_answer")):
             continue
         answered_count += 1
@@ -4171,6 +4187,7 @@ def _exam_paper_summary(paper: dict) -> dict:
         "total_score": total_score,
         "answered_count": answered_count,
         "ai_answered_count": ai_answered_count,
+        "types": types,
         "has_materials": bool(_exam_text(paper.get("materials"))),
         "source": paper.get("source", ""),
         "verified": bool(paper.get("verified")),
@@ -4385,9 +4402,10 @@ def _exam_answer_prompt(paper: dict, question: dict) -> str:
     guidance = _load_essay_guidance(max_chars=6000)
     standard = _load_standard_for_type(question.get("type", ""))
     materials = _exam_text(paper.get("materials"))[:8000] or "（未提供材料）"
+    exam_label = _exam_text(paper.get("title")) or f"{paper.get('year') or ''}年申论（{paper.get('paper') or '真题'}）"
     lines = [
-        "请根据国考申论（行政执法类）评分规则，为下面这道真题撰写一份参考答案。",
-        "要求：紧扣给定材料、按评分要点作答，不虚构材料内容；此答案仅供练习参照，不是官方答案。",
+        f"请根据公考申论评分规则，为「{exam_label}」中的下面这道真题撰写一份高质量参考答案与深度解析。",
+        "要求：紧扣给定材料、按评分要点作答，不虚构材料内容；解析要拆透审题破题、采分逻辑与常见失分避坑点；此答案仅供练习参照，不是官方答案。",
         "",
         f"【题型】{question.get('type') or '其他'}",
         f"【题目】{_exam_text(question.get('task'))}",
@@ -4406,10 +4424,11 @@ def _exam_answer_prompt(paper: dict, question: dict) -> str:
         "",
         "请严格输出合法 JSON（不要 Markdown 代码块、不要额外解释）：",
         "{",
-        '  "reference_answer": "完整参考答案正文",',
-        '  "score_points": ["评分要点1", "评分要点2"],',
-        '  "structure": ["开头：……", "分论点1：……", "结尾：……"],',
-        '  "imitate_tips": "仿写提示（针对本题结构与表达，1-3 句）"',
+        '  "reference_answer": "完整参考答案正文（符合题干字数、格式和身份要求）",',
+        '  "analysis": "【审题破题】……\\n【采分逻辑】……\\n【避坑提示】……",',
+        '  "score_points": ["要点1（采分关键词与分值权重说明）", "要点2（……）"],',
+        '  "structure": ["开头：……", "主体1：……", "主体2：……", "结尾：……"],',
+        '  "imitate_tips": "针对本题结构、动词与表达的仿写提分技巧（纯文本，不要输出数组）"',
         "}",
     ])
     return "\n".join(lines)
@@ -4418,8 +4437,9 @@ def _exam_answer_prompt(paper: dict, question: dict) -> str:
 def _generate_exam_answer(paper: dict, question: dict):
     """调用 AI 生成参考答案;解析失败/内容为空返回 None(调用方回 502)。"""
     prompt = _exam_answer_prompt(paper, question)
+    exam_label = _exam_text(paper.get("title")) or "公务员考试申论"
     system = (
-        "你是国考申论（行政执法类）命题与阅卷专家，只能依据给定材料和评分标准作答，"
+        f"你是{exam_label}命题与阅卷专家，只能依据给定材料和评分标准作答，"
         "不得虚构材料内容。只输出合法 JSON。"
     )
     raw = call_deepseek(prompt, system, timeout=240, max_tokens=4096, model=REVIEW_MODEL)
@@ -4440,6 +4460,7 @@ def _generate_exam_answer(paper: dict, question: dict):
         "reference_answer": answer,
         "answer_kind": "ai",
         "answer_source": "AI 按申论评分规则生成（非官方）",
+        "analysis": _exam_text(parsed.get("analysis")),
         "score_points": _exam_text_list(parsed.get("score_points")),
         "structure": _exam_text_list(parsed.get("structure")),
         "imitate_tips": _exam_text(parsed.get("imitate_tips")),
@@ -4456,6 +4477,9 @@ def _exam_imitate_prompt(paper: dict, question: dict, mode: str) -> str:
     if question.get("max_score"):
         parts.append(f"【分值】{question['max_score']} 分")
     parts.append(f"【参考答案】\n{_exam_text(question.get('reference_answer'))}")
+    analysis = _exam_text(question.get("analysis"))
+    if analysis:
+        parts.append(f"【答案解析】\n{analysis}")
     score_points = _exam_text_list(question.get("score_points"))
     if score_points:
         parts.append("【评分要点】\n" + "\n".join(f"- {point}" for point in score_points))
@@ -4717,8 +4741,9 @@ def exam_imitate():
         return jsonify({"error": "请先生成或导入参考答案"}), 400
 
     prompt = _exam_imitate_prompt(paper, question, mode)
+    exam_label = _exam_text(paper.get("title")) or "公务员考试申论"
     system = (
-        "你是国考申论（行政执法类）辅导老师，只能依据给定参考答案与评分标准展开，"
+        f"你是{exam_label}辅导老师，只能依据给定参考答案与评分标准展开，"
         "不得虚构材料内容。"
     )
     answer = _exam_text(call_deepseek(prompt, system, timeout=180, max_tokens=3072, model=REVIEW_MODEL))

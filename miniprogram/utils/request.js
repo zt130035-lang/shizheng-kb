@@ -39,52 +39,56 @@ function friendlyError(statusCode, body) {
   return (body && (body.error || body.message)) || `请求失败 ${code}`
 }
 
-// 哪些情况值得重试:429 限流(未消耗 AI)、5xx 服务端错误、超时/网络(请求可能未到达)
+// 仅幂等 GET 请求自动重试(POST/上传类 AI 接口耗时且可能重复计费,不自动重试)
 function shouldRetry(statusCode, timeout) {
   if (timeout) return true
   const code = Number(statusCode)
   return code === 429 || code >= 500
 }
 
+function decodeUtf8(buffer) {
+  if (!buffer || !(buffer instanceof ArrayBuffer)) return ''
+  try {
+    if (typeof TextDecoder !== 'undefined') {
+      return new TextDecoder('utf-8').decode(new Uint8Array(buffer))
+    }
+    const bytes = new Uint8Array(buffer)
+    let raw = ''
+    for (let i = 0; i < bytes.length; i += 1) raw += String.fromCharCode(bytes[i])
+    return decodeURIComponent(escape(raw))
+  } catch (e) {
+    return ''
+  }
+}
+
 function uploadTo(url, path, formData = {}, name = 'file', timeout = 180000, onProgress) {
   const fullUrl = /^https?:\/\//.test(url) ? url : getBaseUrl() + url
   return new Promise((resolve) => {
-    const attempt = (retry) => {
-      const retryOrResolve = (outcome) => {
-        if (shouldRetry(outcome.statusCode, outcome.timeout) && retry < MAX_RETRY) {
-          setTimeout(() => attempt(retry + 1), RETRY_BASE_DELAY * Math.pow(2, retry))
-          return
+    const task = wx.uploadFile({
+      url: fullUrl,
+      filePath: path,
+      name,
+      formData,
+      header: { 'X-User-Id': ensureUserId() },
+      timeout,
+      success(res) {
+        let data = {}
+        try { data = JSON.parse(res.data || '{}') } catch (e) { /* 非 JSON 响应 */ }
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          const body = (data && typeof data === 'object') ? data : { data }
+          return resolve(body)
         }
-        resolve(outcome)
+        return resolve({ statusCode: res.statusCode, data, error: friendlyError(res.statusCode, data) })
+      },
+      fail(err) {
+        const errMsg = err && err.errMsg ? err.errMsg : 'upload fail'
+        const timeoutFlag = String(errMsg).toLowerCase().includes('timeout')
+        resolve({ timeout: timeoutFlag, error: timeoutFlag ? '上传超时，请稍后重试' : '网络请求失败' })
       }
-      const task = wx.uploadFile({
-        url: fullUrl,
-        filePath: path,
-        name,
-        formData,
-        header: { 'X-User-Id': ensureUserId() },
-        timeout,
-        success(res) {
-          let data = {}
-          try { data = JSON.parse(res.data || '{}') } catch (e) { /* 非 JSON 响应 */ }
-          if (res.statusCode >= 200 && res.statusCode < 300) {
-            const body = (data && typeof data === 'object') ? data : { data }
-            return retryOrResolve(body)
-          }
-          return retryOrResolve({ statusCode: res.statusCode, data, error: friendlyError(res.statusCode, data) })
-        },
-        fail(err) {
-          const errMsg = err && err.errMsg ? err.errMsg : 'upload fail'
-          const timeoutFlag = String(errMsg).toLowerCase().includes('timeout')
-          if (!timeoutFlag) wx.showToast({ title: '上传失败', icon: 'none' })
-          retryOrResolve({ timeout: timeoutFlag, error: timeoutFlag ? '上传超时' : '网络请求失败' })
-        }
-      })
-      if (onProgress && task && task.onProgressUpdate) {
-        task.onProgressUpdate(res => onProgress((res && res.progress) || 0))
-      }
+    })
+    if (onProgress && task && task.onProgressUpdate) {
+      task.onProgressUpdate(res => onProgress((res && res.progress) || 0))
     }
-    attempt(0)
   })
 }
 
@@ -137,35 +141,34 @@ function getJson(url, params = {}, timeout = 20000) {
 function postJson(url, data = {}, timeout = 180000) {
   const fullUrl = /^https?:\/\//.test(url) ? url : getBaseUrl() + url
   return new Promise((resolve) => {
-    const attempt = (retry) => {
-      const retryOrResolve = (outcome) => {
-        if (shouldRetry(outcome.statusCode, outcome.timeout) && retry < MAX_RETRY) {
-          setTimeout(() => attempt(retry + 1), RETRY_BASE_DELAY * Math.pow(2, retry))
-          return
-        }
-        resolve(outcome)
+    wx.request({
+      url: fullUrl,
+      method: 'POST',
+      data,
+      timeout,
+      header: { 'content-type': 'application/json', 'X-User-Id': ensureUserId() },
+      success(res) {
+        const body = res.data || {}
+        if (res.statusCode >= 200 && res.statusCode < 300) return resolve(body)
+        const merged = (typeof body === 'object' && body) ? body : {}
+        resolve({ statusCode: res.statusCode, ...merged, error: friendlyError(res.statusCode, body) })
+      },
+      fail(err) {
+        const errMsg = err && err.errMsg ? err.errMsg : 'request fail'
+        const timeoutFlag = String(errMsg).toLowerCase().includes('timeout')
+        resolve({ timeout: timeoutFlag, error: timeoutFlag ? '请求超时，请稍后重试' : '网络请求失败' })
       }
-      wx.request({
-        url: fullUrl,
-        method: 'POST',
-        data,
-        timeout,
-        header: { 'content-type': 'application/json', 'X-User-Id': ensureUserId() },
-        success(res) {
-          const body = res.data || {}
-          if (res.statusCode >= 200 && res.statusCode < 300) return retryOrResolve(body)
-          const merged = (typeof body === 'object' && body) ? body : {}
-          retryOrResolve({ statusCode: res.statusCode, ...merged, error: friendlyError(res.statusCode, body) })
-        },
-        fail(err) {
-          const errMsg = err && err.errMsg ? err.errMsg : 'request fail'
-          const timeoutFlag = String(errMsg).toLowerCase().includes('timeout')
-          retryOrResolve({ timeout: timeoutFlag, error: timeoutFlag ? '请求超时' : '网络请求失败' })
-        }
-      })
-    }
-    attempt(0)
+    })
   })
 }
 
-module.exports = { uploadTo, getJson, postJson, getBaseUrl, DEFAULT_BASE_URL, ensureUserId }
+module.exports = {
+  uploadTo,
+  getJson,
+  postJson,
+  getBaseUrl,
+  DEFAULT_BASE_URL,
+  ensureUserId,
+  friendlyError,
+  decodeUtf8
+}

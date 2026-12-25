@@ -1,10 +1,22 @@
 <view class="container">
   <view class="hero">
-    <view class="hero-title">国考真题 · 行政执法卷</view>
-    <view class="hero-subtitle">2022–2026 五套卷，逐题参考作答与仿写拆解。</view>
+    <view class="hero-title">申论真题库</view>
+    <view class="hero-subtitle">收录国考行政执法卷 &amp; 贵州省考近十年真题，逐题解析与仿写拆解。</view>
   </view>
 
   <view class="section card filter-card" wx:if="{{!loading && !error}}">
+    <block wx:if="{{paperChips.length > 1}}">
+      <view class="filter-label">考区 / 卷别</view>
+      <view class="chip-row">
+        <view
+          class="chip {{paperFilter == item.value ? 'active' : ''}}"
+          wx:for="{{paperChips}}"
+          wx:key="label"
+          data-value="{{item.value}}"
+          bindtap="selectPaper"
+        >{{item.label}}</view>
+      </view>
+    </block>
     <view class="filter-label">年份</view>
     <view class="chip-row">
       <view
@@ -60,8 +72,8 @@
   <view class="section card guide-card">
     <view class="section-title">说明</view>
     <view class="divider"></view>
-    <view class="tip-line">1. 国考申论官方不公布标准答案，页面里每份答案都标注来源。</view>
-    <view class="tip-line">2. 「AI 参照答案」按申论评分规则生成，仅供仿写参考，不是官方答案。</view>
+    <view class="tip-line">1. 公考申论官方不公布标准答案，页面里每份答案都标注来源。</view>
+    <view class="tip-line">2. 「AI 参照答案」按申论评分规则生成并附带深度解析，仅供仿写参考。</view>
     <view class="tip-line">3. 点开整卷可逐题复制作答、查看评分要点、生成仿写示范。</view>
     <view class="tip-line">4. 下拉可刷新，答案生成后会更新为「已备答案」。</view>
   </view>

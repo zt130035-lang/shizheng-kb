@@ -1,0 +1,73 @@
+{
+  "id": "2020-guizhou",
+  "year": 2020,
+  "paper": "贵州省考",
+  "title": "2020年贵州省公务员考试申论（A类）",
+  "exam_date": "2020-08-22",
+  "materials": "【主题导览】2020年贵州省考申论A类（满分150分）围绕“决战脱贫攻坚、科技创新赋能产业与新时代奋斗精神”展开。\n1. 给定资料1：介绍多地依托人工智能、物联网、大数据等新技术赋能山地生态农业，推动智慧种养、精准溯源与产销直连。\n2. 给定资料2：呈现科研人员、基层扶贫干部与返乡创业青年扎根一线、啃硬骨头，在实干中赢得群众口碑与时代认可的感人故事。\n3. 给定资料3：梳理地方坚持党建与人才双引领，组建专家服务团、培育乡土带头人，决战决胜脱贫攻坚并衔接乡村振兴的典型经验。\n4. 给定资料4：提出“奋斗者的奖杯”这一意象，强调奖杯不在虚名而在脚踏实地的实绩与人民心中的口碑。",
+  "source": "公开考试回忆版整理（2020年8·22多省联考贵州A类）：聚焦科技赋能生态农业、人才引领、脱贫攻坚与《奋斗者的奖杯》；完整阅读材料待导入补齐。",
+  "source_url": "",
+  "verified": false,
+  "questions": [
+    {
+      "id": "1",
+      "no": 1,
+      "type": "归纳概括",
+      "task": "根据给定资料1，概括基层推进人工智能等现代科技与生态农业融合发展的主要做法。（20分）\n要求：全面、准确、有条理，不超过300字。",
+      "max_score": 20,
+      "material_ref": "给定资料1",
+      "reference_answer": "",
+      "answer_kind": "",
+      "answer_source": "",
+      "analysis": "",
+      "score_points": [],
+      "structure": [],
+      "imitate_tips": ""
+    },
+    {
+      "id": "2",
+      "no": 2,
+      "type": "综合分析",
+      "task": "根据给定资料2，谈谈你对“时代不会辜负每一个脚踏实地的奋斗者”的理解。（30分）\n要求：观点明确，分析透彻，条理清晰，不超过400字。",
+      "max_score": 30,
+      "material_ref": "给定资料2",
+      "reference_answer": "",
+      "answer_kind": "",
+      "answer_source": "",
+      "analysis": "",
+      "score_points": [],
+      "structure": [],
+      "imitate_tips": ""
+    },
+    {
+      "id": "3",
+      "no": 3,
+      "type": "应用文",
+      "task": "请根据给定资料3，围绕地方“人才引领+脱贫攻坚”典型经验，拟写一份宣传提纲。（40分）\n要求：紧扣资料，重点突出，感染力强，条理清晰，不超过500字。",
+      "max_score": 40,
+      "material_ref": "给定资料3",
+      "reference_answer": "",
+      "answer_kind": "",
+      "answer_source": "",
+      "analysis": "",
+      "score_points": [],
+      "structure": [],
+      "imitate_tips": ""
+    },
+    {
+      "id": "4",
+      "no": 4,
+      "type": "大作文",
+      "task": "请以《奋斗者的奖杯》为题，结合给定资料，联系实际，写一篇文章。（60分）\n要求：观点明确，见解深刻，内容充实，语言流畅，1000~1200字。",
+      "max_score": 60,
+      "material_ref": "给定资料全篇",
+      "reference_answer": "",
+      "answer_kind": "",
+      "answer_source": "",
+      "analysis": "",
+      "score_points": [],
+      "structure": [],
+      "imitate_tips": ""
+    }
+  ]
+}

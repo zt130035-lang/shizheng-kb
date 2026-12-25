@@ -21,7 +21,7 @@
       <view wx:if="{{materialImages.length}}" class="answer-image-list">
         <view class="answer-image-item" wx:for="{{materialImages}}" wx:key="path">
           <image class="answer-image-preview" src="{{item.path}}" mode="aspectFill"></image>
-          <view class="image-order-actions"><button class="order-image-btn" data-index="{{index}}" data-direction="up" bindtap="moveMaterialImage">上移</button><button class="order-image-btn" data-index="{{index}}" data-direction="down" bindtap="moveMaterialImage">下移</button></view>
+          <view class="image-order-actions"><button class="order-image-btn" data-index="{{index}}" data-direction="up" bindtap="moveMaterialImage" disabled="{{reviewing}}">上移</button><button class="order-image-btn" data-index="{{index}}" data-direction="down" bindtap="moveMaterialImage" disabled="{{reviewing}}">下移</button></view>
           <button class="remove-image-btn" data-index="{{index}}" bindtap="removeMaterialImage" disabled="{{reviewing}}">移除</button>
         </view>
       </view>
@@ -37,7 +37,7 @@
       <view wx:if="{{answerImages.length}}" class="answer-image-list">
         <view class="answer-image-item" wx:for="{{answerImages}}" wx:key="path">
           <image class="answer-image-preview" src="{{item.path}}" mode="aspectFill"></image>
-          <view class="image-order-actions"><button class="order-image-btn" data-index="{{index}}" data-direction="up" bindtap="moveAnswerImage">上移</button><button class="order-image-btn" data-index="{{index}}" data-direction="down" bindtap="moveAnswerImage">下移</button></view>
+          <view class="image-order-actions"><button class="order-image-btn" data-index="{{index}}" data-direction="up" bindtap="moveAnswerImage" disabled="{{reviewing}}">上移</button><button class="order-image-btn" data-index="{{index}}" data-direction="down" bindtap="moveAnswerImage" disabled="{{reviewing}}">下移</button></view>
           <button class="remove-image-btn" data-index="{{index}}" bindtap="removeAnswerImage" disabled="{{reviewing}}">移除</button>
         </view>
       </view>
@@ -74,7 +74,7 @@
       <view wx:if="{{essayImages.length}}" class="answer-image-list">
         <view class="answer-image-item" wx:for="{{essayImages}}" wx:key="path">
           <image class="answer-image-preview" src="{{item.path}}" mode="aspectFill"></image>
-          <view class="image-order-actions"><button class="order-image-btn" data-index="{{index}}" data-direction="up" bindtap="moveEssayImage">上移</button><button class="order-image-btn" data-index="{{index}}" data-direction="down" bindtap="moveEssayImage">下移</button></view>
+          <view class="image-order-actions"><button class="order-image-btn" data-index="{{index}}" data-direction="up" bindtap="moveEssayImage" disabled="{{reviewing}}">上移</button><button class="order-image-btn" data-index="{{index}}" data-direction="down" bindtap="moveEssayImage" disabled="{{reviewing}}">下移</button></view>
           <button class="remove-image-btn" data-index="{{index}}" bindtap="removeEssayImage" disabled="{{reviewing}}">移除</button>
         </view>
       </view>

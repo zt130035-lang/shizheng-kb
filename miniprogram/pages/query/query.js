@@ -51,7 +51,8 @@ function warnSmallImages(files) {
 }
 
 function userMessage(err) {
-  const msg = String(err || '')
+  const raw = err && typeof err === 'object' ? (err.message || err.errMsg || '') : err
+  const msg = String(raw || '')
   if (msg.includes('额度') || msg.includes('insufficient') || msg.includes('余额')) return 'AI额度不足，请稍后再试'
   if (msg.includes('401')) return 'AI服务认证失败'
   if (msg.includes('403')) return 'AI模型暂无权限'
@@ -179,9 +180,25 @@ Page({
   },
 
   onPaperTitleInput(e) { this.setData({ paperTitle: e.detail.value }); this.scheduleDraftSave() },
-  onPaperTextInput(e) { this.setData({ paperText: e.detail.value }); this.scheduleDraftSave() },
+  onPaperTextInput(e) {
+    const value = e.detail.value
+    const patch = { paperText: value }
+    if (String(value || '').trim()) {
+      patch.paperFilePath = ''
+      patch.paperFileToken = ''
+      patch.paperFileName = ''
+    }
+    this.setData(patch)
+    this.scheduleDraftSave()
+  },
   onAnswerInput(e) { this.setData({ answerText: e.detail.value }); this.scheduleDraftSave() },
-  onReferenceTextInput(e) { this.setData({ referenceText: e.detail.value, referenceFileToken: '' }); this.scheduleDraftSave() },
+  onReferenceTextInput(e) {
+    const value = e.detail.value
+    const patch = { referenceText: value, referenceFileToken: '' }
+    if (String(value || '').trim()) patch.referenceFileName = ''
+    this.setData(patch)
+    this.scheduleDraftSave()
+  },
   onTopicInput(e) { this.setData({ essayTopic: e.detail.value }); this.scheduleDraftSave() },
 
   chooseAnswerImages() {
@@ -210,6 +227,7 @@ Page({
   },
 
   removeAnswerImage(e) {
+    if (this.data.reviewing) return
     const index = Number(e.currentTarget.dataset.index)
     const answerImages = this.data.answerImages.slice()
     if (Number.isInteger(index) && index >= 0) answerImages.splice(index, 1)
@@ -217,6 +235,7 @@ Page({
   },
 
   moveAnswerImage(e) {
+    if (this.data.reviewing) return
     const index = Number(e.currentTarget.dataset.index)
     const direction = e.currentTarget.dataset.direction === 'up' ? -1 : 1
     const target = index + direction
@@ -241,8 +260,13 @@ Page({
   },
 
   chooseMaterialImages(source) {
+    const isCamera = source[0] === 'camera'
+    const existing = this.data.materialImages || []
+    if (isCamera && existing.length >= 9) {
+      return wx.showToast({ title: '最多选择9张材料图片', icon: 'none' })
+    }
     wx.chooseMedia({
-      count: source[0] === 'camera' ? 1 : 9,
+      count: isCamera ? 1 : 9,
       mediaType: ['image'],
       sourceType: source,
       sizeType: ['compressed'],
@@ -250,11 +274,13 @@ Page({
         const files = (res.tempFiles || []).slice(0, 9)
         if (!files.length) return
         if (files.some(file => file.size && file.size > 7 * 1024 * 1024)) return wx.showToast({ title: '单张材料图片不能超过7MB', icon: 'none' })
+        const mapped = files.map(file => ({ path: file.tempFilePath, name: file.name || '材料图片', size: file.size || 0 }))
+        const nextImages = isCamera ? existing.concat(mapped).slice(0, 9) : mapped
         this.setData({
           paperFilePath: '',
           paperFileToken: '',
           paperFileName: '',
-          materialImages: files.map(file => ({ path: file.tempFilePath, name: file.name || '材料图片', size: file.size || 0 }))
+          materialImages: nextImages
         })
         warnSmallImages(files)
       }
@@ -262,6 +288,7 @@ Page({
   },
 
   removeMaterialImage(e) {
+    if (this.data.reviewing) return
     const index = Number(e.currentTarget.dataset.index)
     const materialImages = this.data.materialImages.slice()
     if (Number.isInteger(index) && index >= 0) materialImages.splice(index, 1)
@@ -269,6 +296,7 @@ Page({
   },
 
   moveMaterialImage(e) {
+    if (this.data.reviewing) return
     const index = Number(e.currentTarget.dataset.index)
     const target = index + (e.currentTarget.dataset.direction === 'up' ? -1 : 1)
     const materialImages = this.data.materialImages.slice()
@@ -301,6 +329,7 @@ Page({
           paperFilePath: file.path,
           paperFileToken: '',
           paperFileName: file.name || '已选择整套试卷',
+          paperText: '',
           materialImages: [],
           fullReview: null,
           selectedQuestion: null,
@@ -326,14 +355,21 @@ Page({
         if (!file || !file.path) return
         if (file.size && file.size > 25 * 1024 * 1024) return wx.showToast({ title: '文件超过25MB', icon: 'none' })
         wx.showLoading({ title: '读取参考答案', mask: true })
+        let errorToast = ''
         try {
           const result = await api.uploadPaperFile(file.path, (p) => {
             wx.showLoading({ title: `上传中 ${p}%`, mask: true })
           })
-          if (result.error) return wx.showToast({ title: userMessage(result.error).slice(0, 28), icon: 'none' })
+          if (result.error) {
+            errorToast = userMessage(result.error).slice(0, 28)
+            return
+          }
           this.setData({ referenceFileToken: result.paper_id || '', referenceFileName: file.name || '已选参考答案', referenceText: '' })
+        } catch (err) {
+          errorToast = userMessage(err).slice(0, 28)
         } finally {
           wx.hideLoading()
+          if (errorToast) wx.showToast({ title: errorToast, icon: 'none' })
         }
       }
     })
@@ -372,6 +408,7 @@ Page({
     }
     this.setData({ reviewing: true, fullReview: null, selectedQuestion: null, selectedQuestionIndex: 0, essayAnswer: '', essayAnswerHtml: '', uploadProgressText: '' })
     wx.showLoading({ title: this.data.answerImages.length ? '识别答案图片' : (this.data.answerText.trim() ? '整套批改中' : '生成参考答案'), mask: true })
+    let errorToast = ''
     try {
       let imageMaterial = ''
       if (this.data.materialImages.length) {
@@ -398,7 +435,7 @@ Page({
           })
         : await api.reviewEssaySetText(payload)
       if (result.error) {
-        wx.showToast({ title: userMessage(result.error).slice(0, 28), icon: 'none' })
+        errorToast = userMessage(result.error).slice(0, 28)
         return
       }
       const answer = result.answer || ''
@@ -412,10 +449,11 @@ Page({
       })
       if (answer) saveRecord(this.data.paperTitle || '申论整套批改', answer)
     } catch (err) {
-      wx.showToast({ title: userMessage(err).slice(0, 28), icon: 'none' })
+      errorToast = userMessage(err).slice(0, 28)
     } finally {
       wx.hideLoading()
       this.setData({ reviewing: false, uploadProgressText: '' })
+      if (errorToast) wx.showToast({ title: errorToast, icon: 'none' })
     }
   },
 
@@ -434,9 +472,14 @@ Page({
 
   chooseEssayImage(e) {
     if (this.data.reviewing) return wx.showToast({ title: '正在识别，请稍候', icon: 'none' })
-    const source = e.currentTarget.dataset.source === 'camera' ? ['camera'] : ['album']
+    const isCamera = e.currentTarget.dataset.source === 'camera'
+    const source = isCamera ? ['camera'] : ['album']
+    const existing = this.data.essayImages || []
+    if (isCamera && existing.length >= 9) {
+      return wx.showToast({ title: '最多选择9张作文图片', icon: 'none' })
+    }
     wx.chooseMedia({
-      count: source[0] === 'camera' ? 1 : 9,
+      count: isCamera ? 1 : 9,
       mediaType: ['image'],
       sourceType: source,
       sizeType: ['compressed'],
@@ -446,9 +489,11 @@ Page({
         if (files.some(file => file.size && file.size > 5 * 1024 * 1024)) {
           return wx.showToast({ title: '单张图片超过5MB，请裁剪后上传', icon: 'none' })
         }
+        const mapped = files.map(file => ({ path: file.tempFilePath, name: file.name || '作文图片', size: file.size || 0 }))
+        const nextImages = isCamera ? existing.concat(mapped).slice(0, 9) : mapped
         this.setData({
-          essayImage: files[0].tempFilePath,
-          essayImages: files.map(file => ({ path: file.tempFilePath, name: file.name || '作文图片', size: file.size || 0 })),
+          essayImage: nextImages[0].path,
+          essayImages: nextImages,
           essayExtractedText: '',
           essayAnswer: '',
           essayAnswerHtml: ''
@@ -459,6 +504,7 @@ Page({
   },
 
   removeEssayImage(e) {
+    if (this.data.reviewing) return
     const index = Number(e.currentTarget.dataset.index)
     const essayImages = this.data.essayImages.slice()
     if (Number.isInteger(index) && index >= 0) essayImages.splice(index, 1)
@@ -469,6 +515,7 @@ Page({
   },
 
   moveEssayImage(e) {
+    if (this.data.reviewing) return
     const index = Number(e.currentTarget.dataset.index)
     const direction = e.currentTarget.dataset.direction === 'up' ? -1 : 1
     const target = index + direction
@@ -495,6 +542,7 @@ Page({
       uploadProgressText: ''
     })
     wx.showLoading({ title: images.length > 1 ? '识别多页作文' : '图片批改中', mask: true })
+    let errorToast = ''
     try {
       let data
       if (images.length === 1) {
@@ -513,17 +561,18 @@ Page({
         data = await api.reviewEssayText({ topic: this.data.essayTopic || '', essay })
       }
       if (data.error) {
-        wx.showToast({ title: userMessage(data.error).slice(0, 28), icon: 'none' })
+        errorToast = userMessage(data.error).slice(0, 28)
         return
       }
       const answer = data.answer || ''
       this.setData({ essayAnswer: answer, essayAnswerHtml: safeHtml(data.html || answer) })
       if (answer) saveRecord(this.data.essayTopic, answer)
     } catch (err) {
-      wx.showToast({ title: userMessage(err).slice(0, 28), icon: 'none' })
+      errorToast = userMessage(err).slice(0, 28)
     } finally {
       wx.hideLoading()
       this.setData({ reviewing: false, uploadProgressText: '' })
+      if (errorToast) wx.showToast({ title: errorToast, icon: 'none' })
     }
   },
 
@@ -551,15 +600,23 @@ Page({
       wx.getFileSystemManager().writeFile({
         filePath,
         data: buffer,
-        success: () => wx.openDocument({
-          filePath,
-          fileType: format,
-          showMenu: true,
-          fail: () => wx.showToast({ title: '文件已生成', icon: 'success' })
-        }),
-        fail: () => wx.showToast({ title: '保存失败', icon: 'none' })
+        success: () => {
+          wx.hideLoading()
+          wx.openDocument({
+            filePath,
+            fileType: format,
+            showMenu: true,
+            fail: () => wx.showToast({ title: '文件已生成', icon: 'success' })
+          })
+        },
+        fail: () => {
+          wx.hideLoading()
+          wx.showToast({ title: '保存失败', icon: 'none' })
+        }
       })
-    }).catch((err) => wx.showToast({ title: userMessage(err).slice(0, 28), icon: 'none' }))
-      .finally(() => wx.hideLoading())
+    }).catch((err) => {
+      wx.hideLoading()
+      wx.showToast({ title: userMessage(err).slice(0, 28), icon: 'none' })
+    })
   }
 })

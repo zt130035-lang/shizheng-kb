@@ -103,24 +103,31 @@ Page({
     if (this.data.importing) return
     this.setData({ importing: true })
     wx.showLoading({ title: '上传并拆题', mask: true })
+    let errorToast = ''
+    let modalContent = ''
     try {
       const result = await api.importExamFile(file.path, {}, (progress) => {
         wx.showLoading({ title: `上传中 ${progress}%`, mask: true })
       })
       if (!result || result.error) {
-        wx.showToast({ title: String((result && result.error) || '导入失败').slice(0, 28), icon: 'none' })
+        errorToast = String((result && result.error) || '导入失败').slice(0, 28)
         return
       }
-      wx.showModal({
-        title: '导入成功',
-        content: `已拆出 ${result.question_count || 0} 道题（${result.paper_id || ''}），可在「真题」tab 查看。`,
-        showCancel: false
-      })
+      modalContent = `已拆出 ${result.question_count || 0} 道题（${result.paper_id || ''}），可在「真题」tab 查看。`
     } catch (err) {
-      wx.showToast({ title: String((err && err.message) || err || '导入失败').slice(0, 28), icon: 'none' })
+      errorToast = String((err && err.message) || err || '导入失败').slice(0, 28)
     } finally {
       wx.hideLoading()
       this.setData({ importing: false })
+      if (errorToast) {
+        wx.showToast({ title: errorToast, icon: 'none' })
+      } else if (modalContent) {
+        wx.showModal({
+          title: '导入成功',
+          content: modalContent,
+          showCancel: false
+        })
+      }
     }
   }
 })

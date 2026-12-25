@@ -19,26 +19,34 @@ function toNumber(value, fallback) {
   return Number.isFinite(num) ? num : fallback
 }
 
-// 列表接口只给元信息,逐卷再取详情以支持按题型筛选与题数/分值展示
+// 优先直接使用列表接口返回的摘要字段(避免 N+1 拉取全套材料),兼容旧后端时再回退 detail
 function buildPaper(summary, detail) {
-  const questions = detail && Array.isArray(detail.questions) ? detail.questions : []
-  const types = unique(questions.map(item => item && item.type).filter(Boolean))
-  const totalScore = questions.reduce((sum, item) => sum + toNumber(item && item.max_score, 0), 0)
-  const answered = questions.filter(item => String((item && item.reference_answer) || '').trim()).length
+  const hasDetail = detail && Array.isArray(detail.questions)
+  const questions = hasDetail ? detail.questions : []
+  const types = Array.isArray(summary.types)
+    ? unique(summary.types.filter(Boolean))
+    : unique(questions.map(item => item && item.type).filter(Boolean))
+  const questionCount = hasDetail ? questions.length : toNumber(summary.question_count, 0)
+  const totalScore = hasDetail
+    ? questions.reduce((sum, item) => sum + toNumber(item && item.max_score, 0), 0)
+    : toNumber(summary.total_score, 0)
+  const answered = hasDetail
+    ? questions.filter(item => String((item && item.reference_answer) || '').trim()).length
+    : toNumber(summary.answered_count, 0)
   return {
     id: summary.id,
     year: toNumber(summary.year, 0),
     paper: summary.paper || '行政执法',
     title: summary.title || `${summary.year}年国家公务员考试申论（行政执法类）`,
-    questionCount: questions.length,
+    questionCount,
     totalScore,
     answered,
     types,
-    pending: questions.length === 0,
+    pending: questionCount === 0,
     verified: !!summary.verified,
-    statusText: questions.length === 0
+    statusText: questionCount === 0
       ? '题目待导入'
-      : `${answered}/${questions.length} 题已备答案`
+      : `${answered}/${questionCount} 题已备答案`
   }
 }
 
@@ -48,8 +56,10 @@ Page({
     list: [],
     years: [],
     types: [],
+    paperChips: [{ value: '', label: '全部' }],
     yearChips: [{ value: 0, label: '全部' }],
     typeChips: [{ value: '', label: '全部' }],
+    paperFilter: '',
     yearFilter: 0,
     typeFilter: '',
     loading: true,
@@ -74,15 +84,19 @@ Page({
       const index = await api.listExamPapers()
       if (!index || index.error) throw new Error((index && index.error) || '加载失败')
       const summaries = Array.isArray(index.papers) ? index.papers : []
-      const details = await Promise.all(
-        summaries.map(item => api.getExamPaper(item.id).catch(() => null))
-      )
+      const needDetail = summaries.filter(item => !Array.isArray(item.types))
       const detailById = {}
-      details.forEach(item => {
-        if (item && item.paper && item.paper.id) detailById[item.paper.id] = item
-      })
+      if (needDetail.length) {
+        const details = await Promise.all(
+          needDetail.map(item => api.getExamPaper(item.id).catch(() => null))
+        )
+        details.forEach(item => {
+          if (item && !item.error && item.paper && item.paper.id) detailById[item.paper.id] = item
+        })
+      }
 
       const papers = summaries.map(item => buildPaper(item, detailById[item.id]))
+      const paperNames = unique(papers.map(item => item.paper).filter(Boolean))
       const years = unique(papers.map(item => item.year).filter(Boolean)).sort((a, b) => b - a)
       const allTypes = unique(papers.reduce((acc, item) => acc.concat(item.types), []))
       const orderedTypes = ORDERED_TYPES
@@ -93,6 +107,7 @@ Page({
         papers,
         years,
         types: orderedTypes,
+        paperChips: [{ value: '', label: '全部' }].concat(paperNames.map(name => ({ value: name, label: name }))),
         yearChips: [{ value: 0, label: '全部' }].concat(years.map(year => ({ value: year, label: `${year}年` }))),
         typeChips: [{ value: '', label: '全部' }].concat(orderedTypes.map(type => ({ value: type, label: type }))),
         loading: false,
@@ -113,14 +128,22 @@ Page({
 
   applyFilter() {
     const papers = this.data.papers || []
+    const paperFilter = this.data.paperFilter || ''
     const yearFilter = Number(this.data.yearFilter) || 0
     const typeFilter = this.data.typeFilter || ''
     const list = papers.filter(item => {
+      if (paperFilter && item.paper !== paperFilter) return false
       if (yearFilter && Number(item.year) !== yearFilter) return false
       if (typeFilter && item.types.indexOf(typeFilter) < 0) return false
       return true
     })
     this.setData({ list })
+  },
+
+  selectPaper(e) {
+    const value = e.currentTarget.dataset.value || ''
+    if (value === this.data.paperFilter) return
+    this.setData({ paperFilter: value }, () => this.applyFilter())
   },
 
   selectYear(e) {
