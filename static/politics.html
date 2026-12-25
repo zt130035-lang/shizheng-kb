@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>行测 · 政治理论学习站</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --text: #182230;
+  --text-2: #596579;
+  --text-3: #8c96a8;
+  --border: #e4e9f2;
+  --primary: #2563eb;
+  --primary-soft: #eff5ff;
+  --primary-border: #bfdbfe;
+  --accent: #c83232;
+  --accent-soft: #fef2f2;
+  --ok: #15803d;
+  --ok-soft: #ecfdf3;
+  --ok-border: #bbf7d0;
+  --bad: #dc2626;
+  --bad-soft: #fef2f2;
+  --bad-border: #fecaca;
+  --warn: #b45309;
+  --warn-soft: #fffbeb;
+  --warn-border: #fde68a;
+  --shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+[data-theme="sepia"] {
+  --bg: #f4efe4;
+  --surface: #fbf8f1;
+  --surface-2: #f2ebdc;
+  --text: #2c241b;
+  --text-2: #665847;
+  --text-3: #958570;
+  --border: #e5dcc9;
+  --primary: #9a3412;
+  --primary-soft: #fdf2e9;
+  --primary-border: #f3cba5;
+  --ok-soft: #edf7ed;
+  --bad-soft: #fbecec;
+  --warn-soft: #fdf6e3;
+  --shadow: 0 6px 20px rgba(80, 56, 28, 0.07);
+}
+[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-2: #162033;
+  --text: #f1f5f9;
+  --text-2: #94a3b8;
+  --text-3: #64748b;
+  --border: #334155;
+  --primary: #60a5fa;
+  --primary-soft: #172554;
+  --primary-border: #1e40af;
+  --accent: #f87171;
+  --accent-soft: #450a0a;
+  --ok: #4ade80;
+  --ok-soft: #052e16;
+  --ok-border: #166534;
+  --bad: #f87171;
+  --bad-soft: #450a0a;
+  --bad-border: #991b1b;
+  --warn: #fbbf24;
+  --warn-soft: #451a03;
+  --warn-border: #92400e;
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+html { -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.65;
+  min-height: 100vh;
+  padding-bottom: 84px;
+}
+
+/* Header */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+}
+.topbar-inner {
+  max-width: 980px; margin: 0 auto;
+  padding: 12px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-badge {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent), #e05a47);
+  color: #fff; font-weight: 800; font-size: 16px;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.brand-title { font-size: 16px; font-weight: 800; letter-spacing: -0.2px; white-space: nowrap; }
+.brand-sub { font-size: 11px; color: var(--text-3); display: block; margin-top: -2px; }
+.top-actions { display: flex; align-items: center; gap: 8px; }
+.icon-btn {
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+  border-radius: 10px; padding: 6px 10px; font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all 0.15s; white-space: nowrap;
+}
+.icon-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+/* Desktop Top Nav */
+.desk-nav {
+  max-width: 980px; margin: 14px auto 0; padding: 0 16px;
+  display: flex; gap: 8px; flex-wrap: wrap;
+}
+.nav-pill {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
+}
+.nav-pill.active {
+  background: var(--primary); border-color: var(--primary); color: #fff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
+}
+.nav-badge {
+  background: var(--accent); color: #fff; font-size: 11px; font-weight: 700;
+  padding: 1px 6px; border-radius: 999px; line-height: 1.4;
+}
+.nav-pill.active .nav-badge { background: rgba(255,255,255,0.25); }
+
+/* Mobile Bottom Nav */
+.mobile-nav {
+  display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+  background: var(--surface); border-top: 1px solid var(--border);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  grid-template-columns: repeat(5, 1fr);
+}
+.m-nav-item {
+  border: 0; background: transparent; color: var(--text-2);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-size: 11px; font-weight: 600; padding: 4px 2px; cursor: pointer; position: relative;
+}
+.m-nav-item .m-ico { font-size: 18px; line-height: 1.1; }
+.m-nav-item.active { color: var(--primary); }
+.m-dot {
+  position: absolute; top: 1px; right: 20%;
+  background: var(--accent); color: #fff; font-size: 10px;
+  min-width: 16px; height: 16px; line-height: 16px; border-radius: 999px; padding: 0 4px;
+}
+
+/* Main Layout */
+.wrap { max-width: 980px; margin: 16px auto; padding: 0 16px; }
+.view { display: none; }
+.view.active { display: block; animation: fadeUp 0.2s ease; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow);
+  margin-bottom: 14px;
+}
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.section-title { font-size: 16px; font-weight: 800; }
+.muted { color: var(--text-2); font-size: 13px; }
+.tiny { color: var(--text-3); font-size: 12px; }
+
+/* Filter Chips */
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+  padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all 0.15s;
+}
+.chip.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+.mode-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+}
+.seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 3px; }
+.seg-btn {
+  border: 0; background: transparent; color: var(--text-2);
+  padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.seg-btn.active { background: var(--surface); color: var(--primary); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+
+/* Mock Exam Banner */
+.exam-banner {
+  display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: var(--primary-soft); border: 1px solid var(--primary-border);
+  border-radius: 12px; padding: 10px 14px; margin-bottom: 14px;
+}
+.exam-banner.show { display: flex; }
+.exam-timer { font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; font-size: 15px; }
+
+/* Question Card */
+.q-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.q-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tag {
+  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; background: var(--primary-soft); color: var(--primary);
+}
+.tag.hard { background: var(--warn-soft); color: var(--warn); }
+.tag.neutral { background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
+.q-index { font-size: 13px; font-weight: 800; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.q-stem { font-size: 16px; font-weight: 600; line-height: 1.75; margin-bottom: 16px; white-space: pre-wrap; }
+
+.options { display: flex; flex-direction: column; gap: 10px; }
+.opt {
+  width: 100%; text-align: left;
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 13px 15px; border-radius: 12px;
+  border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text);
+  font-size: 14.5px; line-height: 1.6; cursor: pointer; transition: all 0.15s;
+}
+.opt:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-soft); }
+.opt-key {
+  width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center;
+  margin-top: 1px;
+}
+.opt.selected { border-color: var(--primary); background: var(--primary-soft); }
+.opt.selected .opt-key { background: var(--primary); border-color: var(--primary); color: #fff; }
+.opt.correct { border-color: var(--ok); background: var(--ok-soft); }
+.opt.correct .opt-key { background: var(--ok); border-color: var(--ok); color: #fff; }
+.opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.opt.wrong .opt-key { background: var(--bad); border-color: var(--bad); color: #fff; }
+
+/* Analysis Box */
+.analysis-box {
+  margin-top: 16px; padding: 15px 16px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.ans-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; margin-bottom: 10px;
+}
+.ans-verdict { font-weight: 800; font-size: 14px; }
+.ans-verdict.ok { color: var(--ok); }
+.ans-verdict.bad { color: var(--bad); }
+.ans-verdict.recite { color: var(--primary); }
+.analysis-text { font-size: 14px; line-height: 1.8; color: var(--text); }
+.memory-tip {
+  margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+  background: var(--warn-soft); border: 1px solid var(--warn-border);
+  color: var(--warn); font-size: 13px; font-weight: 600; line-height: 1.65;
+}
+
+/* SM-2 Rating Row */
+.sm2-row {
+  margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.sm2-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.sm2-btn {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-2);
+  border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.sm2-btn:hover { border-color: var(--primary); color: var(--primary); }
+.sm2-btn.chosen { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* AI Explain */
+.ai-box {
+  margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+  background: var(--primary-soft); border: 1px solid var(--primary-border);
+  font-size: 13.5px; line-height: 1.75;
+}
+.ai-box h1, .ai-box h2, .ai-box h3, .ai-box h4 { font-size: 14px; margin: 8px 0 4px; }
+.ai-box ul, .ai-box ol { padding-left: 18px; margin: 4px 0; }
+.ai-box p { margin: 4px 0; }
+
+/* Question Controls */
+.q-controls {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 16px; flex-wrap: wrap;
+}
+.btn {
+  border: 1px solid transparent; background: var(--primary); color: #fff;
+  border-radius: 10px; padding: 9px 16px; font-size: 13px; font-weight: 700;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: all 0.15s;
+}
+.btn:hover:not(:disabled) { opacity: 0.92; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn.secondary { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+.btn.danger { background: var(--bad-soft); border-color: var(--bad-border); color: var(--bad); }
+.btn.sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+
+/* Answer Sheet Grid */
+.sheet-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 6px; margin-top: 10px;
+}
+.sheet-dot {
+  height: 34px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface-2); color: var(--text-2);
+  font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.sheet-dot.current { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-border); color: var(--primary); }
+.sheet-dot.ok { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok); }
+.sheet-dot.bad { background: var(--bad-soft); border-color: var(--bad-border); color: var(--bad); }
+
+/* Flashcards */
+.fc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.fc-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
+}
+.fc-card.mastered { border-color: var(--ok-border); }
+.fc-title { font-size: 15px; font-weight: 800; line-height: 1.45; }
+.fc-key {
+  font-size: 13.5px; line-height: 1.75; padding: 10px 12px; border-radius: 10px;
+  background: var(--primary-soft); color: var(--text); cursor: pointer; transition: filter 0.2s;
+}
+.fc-key.blurred { filter: blur(6px); user-select: none; }
+.fc-note { font-size: 12.5px; color: var(--text-2); line-height: 1.65; }
+.fc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 6px; }
+
+/* Stats */
+.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 14px; text-align: center; box-shadow: var(--shadow);
+}
+.stat-num { font-size: 26px; font-weight: 800; color: var(--primary); font-variant-numeric: tabular-nums; }
+.stat-lbl { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.mod-bar-item { margin-bottom: 12px; }
+.mod-bar-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+.bar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
+.bar-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.3s ease; }
+
+/* Daily News */
+.report-list { display: flex; flex-direction: column; gap: 8px; }
+.report-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface-2); cursor: pointer;
+}
+.report-item:hover { border-color: var(--primary); }
+.report-content {
+  margin-top: 12px; padding: 16px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  font-size: 14px; line-height: 1.85; white-space: pre-wrap; word-break: break-word;
+}
+
+.empty-box { text-align: center; padding: 38px 16px; color: var(--text-2); font-size: 14px; }
+.toast {
+  position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.92); color: #fff; padding: 9px 18px;
+  border-radius: 999px; font-size: 13px; font-weight: 600; z-index: 99;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.toast.show { opacity: 1; }
+
+@media (max-width: 720px) {
+  body { padding-bottom: 86px; }
+  .desk-nav { display: none; }
+  .mobile-nav { display: grid; }
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .card { padding: 15px 14px; }
+  .q-stem { font-size: 15.5px; }
+  .brand-sub { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-badge">政</div>
+      <div>
+        <div class="brand-title">行测 · 政治理论学习站</div>
+        <span class="brand-sub">免登录多人共用 · 本地进度隔离 · SM-2 记忆复习</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeBtn" onclick="cycleTheme()" title="切换阅读主题">☀️ 清爽</button>
+      <a class="icon-btn" href="/" style="text-decoration:none;">📚 知识库</a>
+    </div>
+  </div>
+</header>
+
+<nav class="desk-nav" id="deskNav">
+  <button class="nav-pill active" data-view="practice" onclick="switchView('practice')">✍️ 专项刷题</button>
+  <button class="nav-pill" data-view="review" onclick="switchView('review')">🧠 记忆复习 <span class="nav-badge" id="dueBadgeDesk" style="display:none">0</span></button>
+  <button class="nav-pill" data-view="cards" onclick="switchView('cards')">🗂️ 考点速记卡</button>
+  <button class="nav-pill" data-view="daily" onclick="switchView('daily')">📰 每日时政</button>
+  <button class="nav-pill" data-view="stats" onclick="switchView('stats')">📊 统计与备份</button>
+</nav>
+
+<main class="wrap">
+  <!-- 1. 专项刷题 -->
+  <section class="view active" id="view-practice">
+    <div class="card">
+      <div class="section-head" style="margin-bottom:8px;">
+        <div class="section-title">选择模块</div>
+        <span class="tiny" id="poolCountText">共 0 题</span>
+      </div>
+      <div class="chip-row" id="moduleChips"></div>
+      <div class="mode-bar">
+        <div class="seg" id="scopeSeg">
+          <button class="seg-btn active" data-scope="all" onclick="setScope('all')">全部</button>
+          <button class="seg-btn" data-scope="unseen" onclick="setScope('unseen')">未做</button>
+          <button class="seg-btn" data-scope="hard" onclick="setScope('hard')">高频易错</button>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <div class="seg" id="studyModeSeg">
+            <button class="seg-btn active" data-mode="quiz" onclick="setStudyMode('quiz')">刷题</button>
+            <button class="seg-btn" data-mode="recite" onclick="setStudyMode('recite')">背题</button>
+          </div>
+          <button class="btn sm secondary" onclick="startMockExam()">⏱️ 20题模考</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="exam-banner" id="examBanner">
+      <div>
+        <strong>实战模考（20题 · 建议15分钟）</strong>
+        <span class="muted" id="examProgressText" style="margin-left:8px;">已答 0/20</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="exam-timer" id="examTimer">15:00</span>
+        <button class="btn sm" onclick="finishMockExam()">交卷</button>
+        <button class="btn sm secondary" onclick="exitMockExam()">退出</button>
+      </div>
+    </div>
+
+    <div class="card" id="questionCard"></div>
+
+    <div class="card">
+      <div class="section-head" style="margin-bottom:4px;">
+        <div class="section-title" style="font-size:14px;">答题卡</div>
+        <button class="btn sm secondary" onclick="shuffleCurrentPool()">🔀 随机打乱</button>
+      </div>
+      <div class="sheet-grid" id="answerSheet"></div>
+    </div>
+  </section>
+
+  <!-- 2. SM-2 记忆复习 & 错题本 & 收藏 -->
+  <section class="view" id="view-review">
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <div class="section-title">SM-2 间隔记忆复习</div>
+          <div class="muted">错题或标记“模糊”的题目会自动进入遗忘曲线复习队列。</div>
+        </div>
+      </div>
+      <div class="seg" id="reviewTabSeg">
+        <button class="seg-btn active" data-rtab="due" onclick="setReviewTab('due')">今日待复习 (<span id="dueTabCount">0</span>)</button>
+        <button class="seg-btn" data-rtab="wrong" onclick="setReviewTab('wrong')">错题本 (<span id="wrongTabCount">0</span>)</button>
+        <button class="seg-btn" data-rtab="fav" onclick="setReviewTab('fav')">收藏夹 (<span id="favTabCount">0</span>)</button>
+      </div>
+    </div>
+    <div class="card" id="reviewCard"></div>
+  </section>
+
+  <!-- 3. 考点速记卡 -->
+  <section class="view" id="view-cards">
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <div class="section-title">高频考点速记卡</div>
+          <div class="muted">涵盖新思想、三中全会、新质生产力、马哲辨析、党史与贵州省情。</div>
+        </div>
+        <button class="btn sm secondary" id="blurToggleBtn" onclick="toggleCardBlur()">🙈 开启遮挡默背</button>
+      </div>
+      <div class="chip-row" id="cardModuleChips"></div>
+    </div>
+    <div class="fc-grid" id="flashcardGrid"></div>
+  </section>
+
+  <!-- 4. 每日时政联动 -->
+  <section class="view" id="view-daily">
+    <div class="card">
+      <div class="section-head">
+        <div>
+          <div class="section-title">每日时政考点日报</div>
+          <div class="muted">实时同步后端自动抓取的求是网、人民网、新华网时政考点。</div>
+        </div>
+        <button class="btn sm secondary" onclick="loadDailyReports(true)">🔄 刷新</button>
+      </div>
+      <div id="dailyStatus" class="muted">点击切换自动加载最新时政日报…</div>
+      <div class="report-list" id="reportList" style="margin-top:10px;"></div>
+      <div id="reportDetail" style="display:none;">
+        <div class="section-head" style="margin-top:14px; margin-bottom:6px;">
+          <strong id="reportDetailTitle"></strong>
+          <button class="btn sm secondary" onclick="document.getElementById('reportDetail').style.display='none'">收起</button>
+        </div>
+        <div class="report-content" id="reportDetailBody"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. 统计与数据备份 -->
+  <section class="view" id="view-stats">
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-num" id="stTotal">0</div><div class="stat-lbl">累计刷题</div></div>
+      <div class="stat-card"><div class="stat-num" id="stAcc">0%</div><div class="stat-lbl">总正确率</div></div>
+      <div class="stat-card"><div class="stat-num" id="stDue">0</div><div class="stat-lbl">今日待复习</div></div>
+      <div class="stat-card"><div class="stat-num" id="stCards">0</div><div class="stat-lbl">已背速记卡</div></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title" style="margin-bottom:12px;">各模块掌握度</div>
+      <div id="moduleBars"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title" style="margin-bottom:6px;">多人共用说明 & 数据备份</div>
+      <div class="muted" style="margin-bottom:14px;">
+        本页免登录即可直接分享链接给考友一起用。每个人的刷题记录、错题本、收藏和 SM-2 记忆曲线都独立保存在各自浏览器的本地存储中，互不干扰。换设备或清缓存前可导出 JSON 备份。
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn sm" onclick="exportProgress()">⬇️ 导出学习进度</button>
+        <button class="btn sm secondary" onclick="document.getElementById('importProgressFile').click()">⬆️ 导入学习进度</button>
+        <button class="btn sm secondary" onclick="document.getElementById('importBankFile').click()">📥 导入自定义题库 JSON</button>
+        <button class="btn sm danger" onclick="resetProgress()">🗑️ 清空本机记录</button>
+      </div>
+      <input type="file" id="importProgressFile" accept=".json" style="display:none" onchange="importProgress(event)">
+      <input type="file" id="importBankFile" accept=".json" style="display:none" onchange="importCustomBank(event)">
+      <div class="tiny" style="margin-top:10px;">
+        自定义题库 JSON 格式：<code>[{"id":"c1","module":"hotspots","stem":"题干","options":{"A":"...","B":"...","C":"...","D":"..."},"answer":"A","analysis":"解析","memory_tip":"口诀"}]</code>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="mobile-nav" id="mobileNav">
+  <button class="m-nav-item active" data-view="practice" onclick="switchView('practice')"><span class="m-ico">✍️</span><span>刷题</span></button>
+  <button class="m-nav-item" data-view="review" onclick="switchView('review')"><span class="m-ico">🧠</span><span>复习</span><span class="m-dot" id="dueBadgeMob" style="display:none">0</span></button>
+  <button class="m-nav-item" data-view="cards" onclick="switchView('cards')"><span class="m-ico">🗂️</span><span>速记卡</span></button>
+  <button class="m-nav-item" data-view="daily" onclick="switchView('daily')"><span class="m-ico">📰</span><span>时政</span></button>
+  <button class="m-nav-item" data-view="stats" onclick="switchView('stats')"><span class="m-ico">📊</span><span>我的</span></button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script src="/static/politics-data.js" onerror="var s=document.createElement('script');s.src='./politics-data.js';document.head.appendChild(s);"></script>
+<script>
+(function () {
+  const STORE_KEY = 'SHIZHENG_POLITICS_STATE_V1';
+  const CUSTOM_BANK_KEY = 'SHIZHENG_POLITICS_CUSTOM_Q_V1';
+  const THEMES = [
+    { id: 'light', label: '☀️ 清爽' },
+    { id: 'sepia', label: '📜 护眼' },
+    { id: 'dark', label: '🌙 夜间' }
+  ];
+
+  let DATA = { modules: [], flashcards: [], questions: [] };
+  let state = loadState();
+  let currentView = 'practice';
+  let moduleFilter = 'all';
+  let scopeFilter = 'all';
+  let studyMode = 'quiz'; // 'quiz' | 'recite'
+  let pool = [];
+  let poolIdx = 0;
+
+  // Mock Exam state
+  let mockActive = false;
+  let mockAnswers = {};
+  let mockSubmitted = false;
+  let mockRemainSec = 900;
+  let mockTimer = null;
+
+  // Review state
+  let reviewTab = 'due';
+  let reviewPool = [];
+  let reviewIdx = 0;
+
+  // Flashcards state
+  let cardModule = 'all';
+  let cardBlur = false;
+
+  // Daily reports cache
+  let dailyLoaded = false;
+
+  // AI explanations in-memory cache
+  const aiExplainCache = {};
+  let aiBusyId = '';
+
+  function defaultState() {
+    return {
+      theme: 'light',
+      records: {},      // qid -> { lastChoice, correct, attempts, wrongCount, updatedAt }
+      favorites: {},    // qid -> true
+      sm2: {},          // qid -> { ease, intervalDays, reps, dueAt }
+      masteredCards: {},// fcid -> true
+      streak: { lastDate: '', days: 0 }
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      return Object.assign(defaultState(), raw || {});
+    } catch (e) {
+      return defaultState();
+    }
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+    updateBadges();
+  }
+
+  function loadCustomQuestions() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(CUSTOM_BANK_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function escHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function applyTheme(id) {
+    const valid = THEMES.find(t => t.id === id) || THEMES[0];
+    state.theme = valid.id;
+    document.documentElement.setAttribute('data-theme', valid.id === 'light' ? '' : valid.id);
+    document.getElementById('themeBtn').textContent = valid.label;
+    saveState();
+  }
+
+  window.cycleTheme = function () {
+    const idx = THEMES.findIndex(t => t.id === state.theme);
+    applyTheme(THEMES[(idx + 1) % THEMES.length].id);
+  };
+
+  function moduleName(id) {
+    const m = DATA.modules.find(item => item.id === id);
+    return m ? `${m.icon} ${m.name}` : '政治理论';
+  }
+
+  // ===== SM-2 Spaced Repetition =====
+  // quality: 1=重来(10分钟), 2=模糊(1天), 3=掌握(常规SM-2), 4=极熟(加快间隔)
+  function scheduleSm2(qid, quality) {
+    const prev = state.sm2[qid] || { ease: 2.5, intervalDays: 0, reps: 0, dueAt: 0 };
+    let ease = prev.ease || 2.5;
+    let reps = prev.reps || 0;
+    let intervalDays = prev.intervalDays || 0;
+    const now = Date.now();
+    let dueAt;
+
+    if (quality <= 1) {
+      reps = 0;
+      intervalDays = 0;
+      ease = Math.max(1.3, ease - 0.2);
+      dueAt = now + 10 * 60 * 1000; // 10 minutes
+    } else if (quality === 2) {
+      reps = 1;
+      intervalDays = 1;
+      ease = Math.max(1.3, ease - 0.1);
+      dueAt = now + 24 * 3600 * 1000;
+    } else if (quality === 3) {
+      reps += 1;
+      intervalDays = reps === 1 ? 2 : (reps === 2 ? 5 : Math.round(intervalDays * ease));
+      dueAt = now + intervalDays * 24 * 3600 * 1000;
+    } else {
+      reps += 1;
+      ease = Math.min(3.0, ease + 0.15);
+      intervalDays = reps === 1 ? 5 : Math.max(7, Math.round((intervalDays || 4) * ease * 1.3));
+      dueAt = now + intervalDays * 24 * 3600 * 1000;
+    }
+    state.sm2[qid] = { ease: Number(ease.toFixed(2)), intervalDays, reps, dueAt, lastQuality: quality };
+    saveState();
+  }
+
+  function getDueQuestions() {
+    const now = Date.now();
+    return DATA.questions.filter(q => {
+      const card = state.sm2[q.id];
+      return card && card.dueAt && card.dueAt <= now;
+    }).sort((a, b) => (state.sm2[a.id].dueAt || 0) - (state.sm2[b.id].dueAt || 0));
+  }
+
+  function getWrongQuestions() {
+    return DATA.questions.filter(q => {
+      const rec = state.records[q.id];
+      return rec && !rec.correct;
+    });
+  }
+
+  function getFavQuestions() {
+    return DATA.questions.filter(q => !!state.favorites[q.id]);
+  }
+
+  function updateBadges() {
+    const dueCount = getDueQuestions().length;
+    const wrongCount = getWrongQuestions().length;
+    const favCount = getFavQuestions().length;
+    const dDesk = document.getElementById('dueBadgeDesk');
+    const dMob = document.getElementById('dueBadgeMob');
+    if (dDesk) { dDesk.textContent = dueCount; dDesk.style.display = dueCount ? 'inline' : 'none'; }
+    if (dMob) { dMob.textContent = dueCount > 99 ? '99+' : dueCount; dMob.style.display = dueCount ? 'inline-block' : 'none'; }
+    const dt = document.getElementById('dueTabCount'); if (dt) dt.textContent = dueCount;
+    const wt = document.getElementById('wrongTabCount'); if (wt) wt.textContent = wrongCount;
+    const ft = document.getElementById('favTabCount'); if (ft) ft.textContent = favCount;
+  }
+
+  // ===== Navigation =====
+  window.switchView = function (view) {
+    currentView = view;
+    document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === 'view-' + view));
+    document.querySelectorAll('#deskNav .nav-pill, #mobileNav .m-nav-item').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.view === view);
+    });
+    if (view === 'review') renderReview();
+    if (view === 'cards') renderFlashcards();
+    if (view === 'daily' && !dailyLoaded) loadDailyReports(false);
+    if (view === 'stats') renderStats();
+  };
+
+  // ===== Practice Pool =====
+  function renderModuleChips() {
+    const allCount = DATA.questions.length;
+    const html = [`<button class="chip ${moduleFilter === 'all' ? 'active' : ''}" onclick="setModule('all')">全部 (${allCount})</button>`];
+    DATA.modules.forEach(m => {
+      const cnt = DATA.questions.filter(q => q.module === m.id).length;
+      html.push(`<button class="chip ${moduleFilter === m.id ? 'active' : ''}" onclick="setModule('${m.id}')">${m.icon} ${escHtml(m.name)} (${cnt})</button>`);
+    });
+    document.getElementById('moduleChips').innerHTML = html.join('');
+  }
+
+  function rebuildPool(keepCurrentId) {
+    if (mockActive) return;
+    const prevId = keepCurrentId && pool[poolIdx] ? pool[poolIdx].id : '';
+    pool = DATA.questions.filter(q => {
+      if (moduleFilter !== 'all' && q.module !== moduleFilter) return false;
+      if (scopeFilter === 'unseen' && state.records[q.id]) return false;
+      if (scopeFilter === 'hard' && q.difficulty !== '高频易错') return false;
+      return true;
+    });
+    if (prevId) {
+      const found = pool.findIndex(q => q.id === prevId);
+      poolIdx = found >= 0 ? found : 0;
+    } else {
+      poolIdx = 0;
+    }
+    document.getElementById('poolCountText').textContent = `当前题集 ${pool.length} 题`;
+    renderPracticeQuestion();
+    renderAnswerSheet();
+  }
+
+  window.setModule = function (id) {
+    if (mockActive) exitMockExam();
+    moduleFilter = id;
+    renderModuleChips();
+    rebuildPool(false);
+  };
+
+  window.setScope = function (sc) {
+    if (mockActive) exitMockExam();
+    scopeFilter = sc;
+    document.querySelectorAll('#scopeSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.scope === sc));
+    rebuildPool(false);
+  };
+
+  window.setStudyMode = function (mode) {
+    if (mockActive) exitMockExam();
+    studyMode = mode;
+    document.querySelectorAll('#studyModeSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    renderPracticeQuestion();
+  };
+
+  window.shuffleCurrentPool = function () {
+    if (!pool.length) return;
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    poolIdx = 0;
+    renderPracticeQuestion();
+    renderAnswerSheet();
+    showToast('已随机打乱题序');
+  };
+
+  // ===== Mock Exam (20Q / 15min) =====
+  window.startMockExam = function () {
+    const all = DATA.questions.slice();
+    for (let i = all.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    pool = all.slice(0, Math.min(20, all.length));
+    poolIdx = 0;
+    mockActive = true;
+    mockSubmitted = false;
+    mockAnswers = {};
+    mockRemainSec = 15 * 60;
+    document.getElementById('examBanner').classList.add('show');
+    document.getElementById('poolCountText').textContent = `模考中 · 共 ${pool.length} 题`;
+    updateExamBanner();
+    clearInterval(mockTimer);
+    mockTimer = setInterval(() => {
+      mockRemainSec -= 1;
+      updateExamBanner();
+      if (mockRemainSec <= 0) finishMockExam();
+    }, 1000);
+    renderPracticeQuestion();
+    renderAnswerSheet();
+    showToast('20题政治理论模考已开始');
+  };
+
+  function updateExamBanner() {
+    const answered = Object.keys(mockAnswers).length;
+    document.getElementById('examProgressText').textContent = `已答 ${answered}/${pool.length}`;
+    const m = String(Math.floor(Math.max(0, mockRemainSec) / 60)).padStart(2, '0');
+    const s = String(Math.max(0, mockRemainSec) % 60).padStart(2, '0');
+    document.getElementById('examTimer').textContent = `${m}:${s}`;
+  }
+
+  window.finishMockExam = function () {
+    if (!mockActive) return;
+    clearInterval(mockTimer);
+    mockSubmitted = true;
+    let ok = 0;
+    pool.forEach(q => {
+      const choice = mockAnswers[q.id];
+      if (!choice) return;
+      const isOk = choice === q.answer;
+      if (isOk) ok += 1;
+      recordAnswer(q.id, choice, isOk);
+    });
+    const pct = pool.length ? Math.round((ok / pool.length) * 100) : 0;
+    showToast(`交卷完成：答对 ${ok}/${pool.length} 题（${pct}%）`);
+    renderPracticeQuestion();
+    renderAnswerSheet();
+  };
+
+  window.exitMockExam = function () {
+    clearInterval(mockTimer);
+    mockActive = false;
+    mockSubmitted = false;
+    mockAnswers = {};
+    document.getElementById('examBanner').classList.remove('show');
+    rebuildPool(false);
+  };
+
+  // ===== Recording & Rendering Question =====
+  function recordAnswer(qid, choice, isCorrect) {
+    const prev = state.records[qid] || { attempts: 0, wrongCount: 0 };
+    state.records[qid] = {
+      lastChoice: choice,
+      correct: isCorrect,
+      attempts: (prev.attempts || 0) + 1,
+      wrongCount: (prev.wrongCount || 0) + (isCorrect ? 0 : 1),
+      updatedAt: Date.now()
+    };
+    // Auto-add wrong questions into SM-2 due queue (10m)
+    if (!isCorrect) {
+      scheduleSm2(qid, 1);
+    } else if (state.sm2[qid] && state.sm2[qid].dueAt <= Date.now()) {
+      scheduleSm2(qid, 3);
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (state.streak.lastDate !== today) {
+      state.streak.days = (state.streak.days || 0) + 1;
+      state.streak.lastDate = today;
+    }
+    saveState();
+  }
+
+  function renderQuestionHtml(q, idx, total, ctx) {
+    const isFav = !!state.favorites[q.id];
+    const rec = state.records[q.id];
+    const isReviewCtx = ctx === 'review';
+    const isMockPending = ctx === 'practice' && mockActive && !mockSubmitted;
+    const chosen = isMockPending
+      ? (mockAnswers[q.id] || '')
+      : (isReviewCtx ? (renderQuestionHtml._reviewChoice[q.id] || '') : (ctx === 'practice' && mockActive && mockSubmitted ? (mockAnswers[q.id] || '') : (rec ? rec.lastChoice : '')));
+    const showAnswer = (!isMockPending) && (studyMode === 'recite' && !isReviewCtx && !mockActive ? true : (!!chosen || (mockActive && mockSubmitted)));
+
+    const tagsHtml = (q.tags || []).map(t => `<span class="tag neutral">${escHtml(t)}</span>`).join('');
+    const diffTag = q.difficulty === '高频易错' ? `<span class="tag hard">🔥 高频易错</span>` : `<span class="tag neutral">${escHtml(q.difficulty || '基础')}</span>`;
+
+    const optsHtml = ['A', 'B', 'C', 'D'].map(k => {
+      if (!q.options || !q.options[k]) return '';
+      let cls = 'opt';
+      if (isMockPending) {
+        if (chosen === k) cls += ' selected';
+      } else if (showAnswer) {
+        if (k === q.answer) cls += ' correct';
+        else if (chosen === k && k !== q.answer) cls += ' wrong';
+      }
+      const clickFn = isReviewCtx ? `answerReview('${q.id}','${k}')` : `answerPractice('${q.id}','${k}')`;
+      return `<button class="${cls}" onclick="${clickFn}"><span class="opt-key">${k}</span><span>${escHtml(q.options[k])}</span></button>`;
+    }).join('');
+
+    let analysisHtml = '';
+    if (showAnswer) {
+      let verdictHtml = '';
+      if (chosen) {
+        verdictHtml = chosen === q.answer
+          ? `<span class="ans-verdict ok">✅ 回答正确（答案：${q.answer}）</span>`
+          : `<span class="ans-verdict bad">❌ 你选了 ${chosen}，正确答案：${q.answer}</span>`;
+      } else {
+        verdictHtml = `<span class="ans-verdict recite">📖 正确答案：${q.answer}</span>`;
+      }
+
+      const sm2 = state.sm2[q.id] || {};
+      const nextHint = sm2.dueAt
+        ? (sm2.dueAt <= Date.now() ? '当前到期需复习' : `下次复习：${new Date(sm2.dueAt).toLocaleDateString()}`)
+        : '点右侧评分加入 SM-2 记忆曲线';
+
+      const cachedAi = aiExplainCache[q.id];
+      const aiLoading = aiBusyId === q.id;
+      const aiSection = cachedAi
+        ? `<div class="ai-box"><div class="tiny" style="margin-bottom:4px;font-weight:700;">🤖 AI 深度讲题（${cachedAi.cached ? '缓存秒回' : 'DeepSeek 生成'}）</div>${cachedAi.html}</div>`
+        : `<div style="margin-top:10px;"><button class="btn sm secondary" onclick="askAiExplain('${q.id}','${ctx}')" ${aiLoading ? 'disabled' : ''}>${aiLoading ? '🤖 AI 正在拆解干扰项…' : '🤖 AI 深度讲题 & 干扰项拆解'}</button></div>`;
+
+      analysisHtml = `
+        <div class="analysis-box">
+          <div class="ans-banner">
+            ${verdictHtml}
+            <span class="tiny">${escHtml(nextHint)}</span>
+          </div>
+          <div class="analysis-text">${escHtml(q.analysis)}</div>
+          ${q.memory_tip ? `<div class="memory-tip">💡 速记口诀：${escHtml(q.memory_tip)}</div>` : ''}
+          ${aiSection}
+          <div class="sm2-row">
+            <span class="tiny">记忆熟练度自评（SM-2）：</span>
+            <div class="sm2-btns">
+              <button class="sm2-btn ${sm2.lastQuality === 1 ? 'chosen' : ''}" onclick="rateSm2('${q.id}',1,'${ctx}')">重来(10m)</button>
+              <button class="sm2-btn ${sm2.lastQuality === 2 ? 'chosen' : ''}" onclick="rateSm2('${q.id}',2,'${ctx}')">模糊(1天)</button>
+              <button class="sm2-btn ${sm2.lastQuality === 3 ? 'chosen' : ''}" onclick="rateSm2('${q.id}',3,'${ctx}')">掌握</button>
+              <button class="sm2-btn ${sm2.lastQuality === 4 ? 'chosen' : ''}" onclick="rateSm2('${q.id}',4,'${ctx}')">极熟</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const navPrev = isReviewCtx ? 'moveReview(-1)' : 'movePractice(-1)';
+    const navNext = isReviewCtx ? 'moveReview(1)' : 'movePractice(1)';
+    return `
+      <div class="q-meta">
+        <div class="q-badges">
+          <span class="tag">${escHtml(moduleName(q.module))}</span>
+          ${diffTag}
+          ${tagsHtml}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="icon-btn" onclick="toggleFav('${q.id}','${ctx}')">${isFav ? '⭐ 已收藏' : '☆ 收藏'}</button>
+          <span class="q-index">${idx + 1} / ${total}</span>
+        </div>
+      </div>
+      <div class="q-stem">${escHtml(q.stem)}</div>
+      <div class="options">${optsHtml}</div>
+      ${analysisHtml}
+      <div class="q-controls">
+        <button class="btn secondary" onclick="${navPrev}" ${idx <= 0 ? 'disabled' : ''}>← 上一题</button>
+        <span class="tiny">电脑端快捷键：A/B/C/D 选题，← / → 切题</span>
+        <button class="btn" onclick="${navNext}" ${idx >= total - 1 ? 'disabled' : ''}>下一题 →</button>
+      </div>
+    `;
+  }
+  renderQuestionHtml._reviewChoice = {};
+
+  function renderPracticeQuestion() {
+    const el = document.getElementById('questionCard');
+    if (!pool.length) {
+      el.innerHTML = `<div class="empty-box">当前筛选条件下没有题目 🎉<br><button class="btn sm" style="margin-top:12px;" onclick="setScope('all')">查看全部题目</button></div>`;
+      return;
+    }
+    poolIdx = Math.min(Math.max(0, poolIdx), pool.length - 1);
+    el.innerHTML = renderQuestionHtml(pool[poolIdx], poolIdx, pool.length, 'practice');
+  }
+
+  function renderAnswerSheet() {
+    const el = document.getElementById('answerSheet');
+    if (!pool.length) { el.innerHTML = ''; return; }
+    el.innerHTML = pool.map((q, i) => {
+      let cls = 'sheet-dot';
+      if (i === poolIdx) cls += ' current';
+      if (mockActive && !mockSubmitted) {
+        if (mockAnswers[q.id]) cls += ' ok';
+      } else {
+        const rec = state.records[q.id];
+        if (rec) cls += rec.correct ? ' ok' : ' bad';
+      }
+      return `<button class="${cls}" onclick="jumpPractice(${i})">${i + 1}</button>`;
+    }).join('');
+  }
+
+  window.answerPractice = function (qid, choice) {
+    const q = pool.find(item => item.id === qid);
+    if (!q) return;
+    if (mockActive && !mockSubmitted) {
+      mockAnswers[qid] = choice;
+      updateExamBanner();
+      renderPracticeQuestion();
+      renderAnswerSheet();
+      return;
+    }
+    recordAnswer(qid, choice, choice === q.answer);
+    renderPracticeQuestion();
+    renderAnswerSheet();
+  };
+
+  window.movePractice = function (delta) {
+    const next = poolIdx + delta;
+    if (next < 0 || next >= pool.length) return;
+    poolIdx = next;
+    renderPracticeQuestion();
+    renderAnswerSheet();
+  };
+
+  window.jumpPractice = function (i) {
+    if (i < 0 || i >= pool.length) return;
+    poolIdx = i;
+    renderPracticeQuestion();
+    renderAnswerSheet();
+  };
+
+  // ===== Review View =====
+  window.setReviewTab = function (tab) {
+    reviewTab = tab;
+    document.querySelectorAll('#reviewTabSeg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.rtab === tab));
+    reviewIdx = 0;
+    renderQuestionHtml._reviewChoice = {};
+    renderReview();
+  };
+
+  function renderReview() {
+    updateBadges();
+    reviewPool = reviewTab === 'due' ? getDueQuestions() : (reviewTab === 'wrong' ? getWrongQuestions() : getFavQuestions());
+    const el = document.getElementById('reviewCard');
+    if (!reviewPool.length) {
+      const msg = reviewTab === 'due'
+        ? '太棒了！今日到期的记忆复习题已全部清空 🎉'
+        : (reviewTab === 'wrong' ? '错题本目前为空，去刷几道题吧！' : '还没有收藏的题目，刷题时点击右上角 ☆ 即可收藏。');
+      el.innerHTML = `<div class="empty-box">${msg}</div>`;
+      return;
+    }
+    reviewIdx = Math.min(Math.max(0, reviewIdx), reviewPool.length - 1);
+    el.innerHTML = renderQuestionHtml(reviewPool[reviewIdx], reviewIdx, reviewPool.length, 'review');
+  }
+
+  window.answerReview = function (qid, choice) {
+    const q = reviewPool.find(item => item.id === qid);
+    if (!q) return;
+    renderQuestionHtml._reviewChoice[qid] = choice;
+    recordAnswer(qid, choice, choice === q.answer);
+    renderReview();
+  };
+
+  window.moveReview = function (delta) {
+    const next = reviewIdx + delta;
+    if (next < 0 || next >= reviewPool.length) return;
+    reviewIdx = next;
+    renderReview();
+  };
+
+  window.rateSm2 = function (qid, quality, ctx) {
+    scheduleSm2(qid, quality);
+    const labels = { 1: '10分钟后重练', 2: '1天后复习', 3: '已按记忆曲线延后', 4: '已标记极熟' };
+    showToast(labels[quality] || '已更新复习计划');
+    if (ctx === 'review') renderReview();
+    else renderPracticeQuestion();
+  };
+
+  window.toggleFav = function (qid, ctx) {
+    if (state.favorites[qid]) {
+      delete state.favorites[qid];
+      showToast('已取消收藏');
+    } else {
+      state.favorites[qid] = true;
+      showToast('已加入收藏夹');
+    }
+    saveState();
+    if (ctx === 'review') renderReview();
+    else renderPracticeQuestion();
+  };
+
+  // ===== AI Deep Explain =====
+  window.askAiExplain = async function (qid, ctx) {
+    const q = DATA.questions.find(item => item.id === qid);
+    if (!q || aiBusyId) return;
+    aiBusyId = qid;
+    if (ctx === 'review') renderReview(); else renderPracticeQuestion();
+    try {
+      const resp = await fetch('/api/politics/explain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stem: q.stem,
+          options: q.options,
+          answer: q.answer,
+          user_choice: (state.records[qid] && state.records[qid].lastChoice) || ''
+        })
+      });
+      const body = await resp.json().catch(() => ({}));
+      if (!resp.ok || body.error) {
+        showToast(body.error || 'AI 讲题暂不可用（离线时不影响基础解析）');
+        return;
+      }
+      aiExplainCache[qid] = { html: body.html || escHtml(body.explanation || ''), cached: !!body.cached };
+    } catch (e) {
+      showToast('当前未连接后端，离线模式可查看内置详尽解析');
+    } finally {
+      aiBusyId = '';
+      if (ctx === 'review') renderReview(); else renderPracticeQuestion();
+    }
+  };
+
+  // ===== Flashcards =====
+  function renderCardChips() {
+    const html = [`<button class="chip ${cardModule === 'all' ? 'active' : ''}" onclick="setCardModule('all')">全部 (${DATA.flashcards.length})</button>`];
+    DATA.modules.forEach(m => {
+      const cnt = DATA.flashcards.filter(c => c.module === m.id).length;
+      html.push(`<button class="chip ${cardModule === m.id ? 'active' : ''}" onclick="setCardModule('${m.id}')">${m.icon} ${escHtml(m.name)} (${cnt})</button>`);
+    });
+    document.getElementById('cardModuleChips').innerHTML = html.join('');
+  }
+
+  window.setCardModule = function (id) {
+    cardModule = id;
+    renderCardChips();
+    renderFlashcards();
+  };
+
+  window.toggleCardBlur = function () {
+    cardBlur = !cardBlur;
+    document.getElementById('blurToggleBtn').textContent = cardBlur ? '👁️ 显示全部答案' : '🙈 开启遮挡默背';
+    renderFlashcards();
+  };
+
+  window.toggleCardMastered = function (id) {
+    if (state.masteredCards[id]) delete state.masteredCards[id];
+    else state.masteredCards[id] = true;
+    saveState();
+    renderFlashcards();
+  };
+
+  function renderFlashcards() {
+    renderCardChips();
+    const list = DATA.flashcards.filter(c => cardModule === 'all' || c.module === cardModule);
+    document.getElementById('flashcardGrid').innerHTML = list.map(c => {
+      const mastered = !!state.masteredCards[c.id];
+      return `
+        <div class="fc-card ${mastered ? 'mastered' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span class="tag">${escHtml(moduleName(c.module))}</span>
+            ${mastered ? '<span class="tag" style="background:var(--ok-soft);color:var(--ok);">✅ 已背熟</span>' : ''}
+          </div>
+          <div class="fc-title">${escHtml(c.title)}</div>
+          <div class="fc-key ${cardBlur ? 'blurred' : ''}" onclick="this.classList.toggle('blurred')" title="点击切换显隐">${escHtml(c.key)}</div>
+          <div class="fc-note">📌 ${escHtml(c.note)}</div>
+          <div class="fc-foot">
+            <span class="tiny">${cardBlur ? '点蓝框查看要点' : '核心必背'}</span>
+            <button class="btn sm ${mastered ? 'secondary' : ''}" onclick="toggleCardMastered('${c.id}')">${mastered ? '取消已背' : '标记已背熟'}</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ===== Daily Reports (Live Backend Integration) =====
+  window.loadDailyReports = async function (force) {
+    const status = document.getElementById('dailyStatus');
+    const listEl = document.getElementById('reportList');
+    if (dailyLoaded && !force) return;
+    status.textContent = '正在加载最新时政日报…';
+    try {
+      const resp = await fetch('/api/reports');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      const reports = Array.isArray(data) ? data : (data.reports || []);
+      dailyLoaded = true;
+      if (!reports.length) {
+        status.textContent = '暂无时政日报记录。';
+        listEl.innerHTML = '';
+        return;
+      }
+      status.textContent = `共收录 ${reports.length} 期时政考点日报，点选下方任意一期阅读：`;
+      listEl.innerHTML = reports.slice(0, 12).map(item => {
+        const name = typeof item === 'string' ? item : (item.filename || item.name || '');
+        const label = name.replace(/^daily_news_/, '').replace(/\.md$/, '');
+        return `<div class="report-item" onclick="openDailyReport('${escHtml(name)}')"><strong>📅 ${escHtml(label)} 时政考点日报</strong><span class="tiny">查看 ›</span></div>`;
+      }).join('');
+    } catch (e) {
+      status.textContent = '离线模式或未连接后端时暂无法拉取每日时政日报，专项刷题与速记卡不受影响。';
+    }
+  };
+
+  window.openDailyReport = async function (filename) {
+    const detail = document.getElementById('reportDetail');
+    const titleEl = document.getElementById('reportDetailTitle');
+    const bodyEl = document.getElementById('reportDetailBody');
+    detail.style.display = 'block';
+    titleEl.textContent = filename.replace(/^daily_news_/, '').replace(/\.md$/, '') + ' 时政考点日报';
+    bodyEl.textContent = '加载中…';
+    try {
+      const resp = await fetch('/api/reports/' + encodeURIComponent(filename));
+      const data = await resp.json();
+      bodyEl.textContent = data.content || data.text || JSON.stringify(data, null, 2);
+      detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e) {
+      bodyEl.textContent = '加载日报内容失败，请稍后重试。';
+    }
+  };
+
+  // ===== Stats & Backup =====
+  function renderStats() {
+    const recs = Object.values(state.records);
+    const totalDone = recs.length;
+    const totalOk = recs.filter(r => r.correct).length;
+    const acc = totalDone ? Math.round((totalOk / totalDone) * 100) : 0;
+    document.getElementById('stTotal').textContent = totalDone;
+    document.getElementById('stAcc').textContent = acc + '%';
+    document.getElementById('stDue').textContent = getDueQuestions().length;
+    document.getElementById('stCards').textContent = `${Object.keys(state.masteredCards).length}/${DATA.flashcards.length}`;
+
+    document.getElementById('moduleBars').innerHTML = DATA.modules.map(m => {
+      const qs = DATA.questions.filter(q => q.module === m.id);
+      const done = qs.filter(q => state.records[q.id]);
+      const ok = done.filter(q => state.records[q.id].correct);
+      const pct = qs.length ? Math.round((ok.length / qs.length) * 100) : 0;
+      const doneAcc = done.length ? Math.round((ok.length / done.length) * 100) : 0;
+      return `
+        <div class="mod-bar-item">
+          <div class="mod-bar-top">
+            <span>${m.icon} ${escHtml(m.name)}</span>
+            <span class="tiny">掌握 ${ok.length}/${qs.length} · 已做正确率 ${doneAcc}%</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.exportProgress = function () {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `politics-progress-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    showToast('已导出学习进度 JSON');
+  };
+
+  window.importProgress = function (e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!parsed || typeof parsed !== 'object') throw new Error();
+        state = Object.assign(defaultState(), parsed);
+        saveState();
+        applyTheme(state.theme);
+        rebuildPool(false);
+        renderStats();
+        showToast('学习进度已恢复');
+      } catch (err) {
+        showToast('进度文件格式无效');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+
+  window.importCustomBank = function (e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const arr = JSON.parse(reader.result);
+        if (!Array.isArray(arr)) throw new Error();
+        const valid = arr.filter(q => q && q.stem && q.options && q.answer).map((q, i) => ({
+          id: String(q.id || ('custom_' + Date.now() + '_' + i)),
+          module: DATA.modules.some(m => m.id === q.module) ? q.module : 'hotspots',
+          difficulty: q.difficulty || '自定义',
+          tags: Array.isArray(q.tags) ? q.tags : ['导入题'],
+          stem: String(q.stem),
+          options: q.options,
+          answer: String(q.answer).trim().toUpperCase(),
+          analysis: String(q.analysis || '暂无解析，可点击下方 AI 深度讲题生成。'),
+          memory_tip: String(q.memory_tip || '')
+        }));
+        if (!valid.length) return showToast('未检测到有效题目');
+        const merged = loadCustomQuestions().concat(valid);
+        localStorage.setItem(CUSTOM_BANK_KEY, JSON.stringify(merged));
+        initData();
+        showToast(`已成功导入 ${valid.length} 道自定义题`);
+      } catch (err) {
+        showToast('题库 JSON 格式有误');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+
+  window.resetProgress = function () {
+    if (!confirm('确认清空本机所有刷题记录、错题本、收藏和记忆曲线？此操作不可撤销。')) return;
+    state = defaultState();
+    saveState();
+    rebuildPool(false);
+    renderStats();
+    showToast('已清空本机学习记录');
+  };
+
+  // Keyboard shortcuts for desktop users
+  document.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (currentView !== 'practice' && currentView !== 'review') return;
+    const key = e.key.toUpperCase();
+    const map = { '1': 'A', '2': 'B', '3': 'C', '4': 'D', 'A': 'A', 'B': 'B', 'C': 'C', 'D': 'D' };
+    if (map[key]) {
+      const q = currentView === 'practice' ? pool[poolIdx] : reviewPool[reviewIdx];
+      if (!q) return;
+      if (currentView === 'practice') answerPractice(q.id, map[key]);
+      else answerReview(q.id, map[key]);
+    } else if (e.key === 'ArrowRight') {
+      if (currentView === 'practice') movePractice(1); else moveReview(1);
+    } else if (e.key === 'ArrowLeft') {
+      if (currentView === 'practice') movePractice(-1); else moveReview(-1);
+    }
+  });
+
+  function initData() {
+    const seed = window.POLITICS_DATA || { modules: [], flashcards: [], questions: [] };
+    const custom = loadCustomQuestions();
+    const seen = new Set(seed.questions.map(q => q.id));
+    const extras = custom.filter(q => !seen.has(q.id));
+    DATA = {
+      modules: seed.modules || [],
+      flashcards: seed.flashcards || [],
+      questions: (seed.questions || []).concat(extras)
+    };
+    renderModuleChips();
+    rebuildPool(false);
+    updateBadges();
+  }
+
+  function boot() {
+    if (!window.POLITICS_DATA) {
+      setTimeout(boot, 80);
+      return;
+    }
+    applyTheme(state.theme);
+    initData();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

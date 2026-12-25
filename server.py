@@ -193,6 +193,7 @@ _AI_RATE_LIMIT_PATHS = frozenset({
     "/api/pdf/check",
     "/api/pdf/questions/analyze",
     "/api/query/explain",
+    "/api/politics/explain",
     "/api/essay/review",
     "/api/essay/assist",
     "/api/essay/polish",
@@ -1455,6 +1456,68 @@ def save_user_data(data: dict, uid: str = ""):
 @app.route("/")
 def index():
     return send_from_directory(STATIC_DIR, "index.html")
+
+
+@app.route("/politics")
+@app.route("/politics/")
+def politics_page():
+    """独立的「行测·政治理论」公开学习页面，供多人免登录浏览器刷题与记忆复习。"""
+    return send_from_directory(STATIC_DIR, "politics.html")
+
+
+@app.route("/api/politics/explain", methods=["POST"])
+def politics_explain():
+    """行测政治理论 AI 深度讲题（按题干+选项做缓存，多人共学共享缓存不重复耗额度）。"""
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "请求格式错误"}), 400
+    stem = str(data.get("stem", "") or "").strip()
+    options = data.get("options") if isinstance(data.get("options"), dict) else {}
+    answer = str(data.get("answer", "") or "").strip().upper()
+    user_choice = str(data.get("user_choice", "") or "").strip().upper()
+    if not stem:
+        return jsonify({"error": "缺少题干内容"}), 400
+    if len(stem) > 1500:
+        return jsonify({"error": "题干过长"}), 400
+
+    opts_text = "\n".join(
+        f"{k}. {str(options.get(k, '') or '').strip()}"
+        for k in ("A", "B", "C", "D")
+        if str(options.get(k, "") or "").strip()
+    )
+    cache_key = _review_cache_key("politics_explain", stem, opts_text, answer)
+    cached = _review_cache_get(cache_key)
+    if cached:
+        return jsonify({**cached, "cached": True})
+
+    prompt = f"""请以公考行测「政治理论」名师身份，对下面这道选择题做结构化深度讲题。
+
+【题干】
+{stem}
+
+【选项】
+{opts_text}
+
+【参考答案】{answer or '请判断'}
+
+请严格按以下 4 点精炼输出（Markdown 格式，总字数控制在 450 字以内）：
+1. **核心考点定位**：一句话指出考查的政策文件/理论原理。
+2. **正确项依据**：简明阐释正确选项的权威表述或逻辑依据。
+3. **逐项排雷**：逐条说明其余干扰项错在哪里（如偷换概念、绝对化、张冠李戴）。
+4. **考场秒杀技巧**：给出 1-2 句易混词区分或记忆口诀。"""
+
+    system = "你是资深公务员考试行测政治理论与时政命题研究专家，讲解严谨准确、直击干扰项陷阱、绝不编造文件表述。"
+    explanation = call_deepseek(prompt, system, timeout=90, max_tokens=1500, model=REVIEW_MODEL)
+    if not explanation or explanation.lstrip().startswith("AI调用失败:"):
+        return jsonify({"error": explanation or "AI 讲题服务暂时不可用，请稍后重试"}), 502
+
+    result = {
+        "explanation": explanation.strip(),
+        "html": markdown.markdown(explanation.strip(), extensions=["tables", "fenced_code"]),
+        "user_choice": user_choice,
+    }
+    _review_cache_set(cache_key, result)
+    return jsonify({**result, "cached": False})
 
 
 # --- 手动爬取新闻 ---
