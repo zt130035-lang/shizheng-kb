@@ -21,11 +21,9 @@ Page({
 
   goFeature(e) {
     const target = e.currentTarget.dataset.target
-    if (target === 'structure') {
-      return wx.showToast({ title: '结构优化即将上线', icon: 'none' })
-    }
     const pages = {
       review: '/pages/query/query',
+      exam: '/pages/exam/exam',
       templates: '/pages/templates/templates',
       mine: '/pages/mine/mine'
     }

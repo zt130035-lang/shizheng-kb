@@ -23,7 +23,7 @@
     </view>
   </view>
 
-  <view class="section card">
+  <view class="section card" wx:if="{{isDevtools}}">
     <view class="section-title">接口地址（调试）</view>
     <view class="divider"></view>
     <view class="tip-line">当前：{{baseUrl}}</view>

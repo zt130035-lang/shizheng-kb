@@ -2,10 +2,20 @@ const RECORD_KEY = 'ESSAY_REVIEW_RECORDS'
 const api = require('../../utils/api')
 const { getBaseUrl, DEFAULT_BASE_URL } = require('../../utils/request')
 
+function isDevtoolsEnv() {
+  try {
+    if (wx.getDeviceInfo) return String((wx.getDeviceInfo() || {}).platform || '') === 'devtools'
+    return String((wx.getSystemInfoSync() || {}).platform || '') === 'devtools'
+  } catch (e) {
+    return false
+  }
+}
+
 Page({
   data: {
     records: [],
     importing: false,
+    isDevtools: false,
     baseUrl: '',
     baseUrlInput: '',
     tips: [
@@ -22,7 +32,7 @@ Page({
 
   loadBaseUrl() {
     const baseUrl = getBaseUrl()
-    this.setData({ baseUrl, baseUrlInput: baseUrl })
+    this.setData({ isDevtools: isDevtoolsEnv(), baseUrl, baseUrlInput: baseUrl })
   },
 
   onBaseUrlInput(e) {

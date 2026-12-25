@@ -10,10 +10,10 @@
       <view class="card-title">图片批改</view>
       <view class="card-meta">上传作文图。</view>
     </view>
-    <view class="card feature-card" bindtap="goFeature" data-target="structure">
-      <view class="feature-icon">🧩</view>
-      <view class="card-title">结构优化<text class="soon-tag">即将上线</text></view>
-      <view class="card-meta">检查结构和表达。</view>
+    <view class="card feature-card" bindtap="goFeature" data-target="exam">
+      <view class="feature-icon">📖</view>
+      <view class="card-title">真题解析</view>
+      <view class="card-meta">国考与贵州近十年真题。</view>
     </view>
     <view class="card feature-card" bindtap="goFeature" data-target="templates">
       <view class="feature-icon">📚</view>
