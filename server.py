@@ -1465,6 +1465,105 @@ def politics_page():
     return send_from_directory(STATIC_DIR, "politics.html")
 
 
+_DAILY_POLITICS_CACHE = {"sig": None, "payload": None}
+
+
+def _parse_daily_report_quizzes(content: str, date_str: str) -> list:
+    """从单篇时政日报 Markdown 解析【今日随堂测验】，同时兼容单行与多行选项格式。"""
+    quiz_match = re.search(r"今日随堂测验.*?\n(.*?)(?=━━━|📌\s*\*\*明日预告|$)", content, re.DOTALL)
+    if not quiz_match:
+        return []
+
+    # 顺带提取当日高频关键词与核心要点作为题目背景解析
+    kw_match = re.search(r"高频关键词\*\*\s*\n([^\n]+)", content)
+    keywords = kw_match.group(1).strip() if kw_match else ""
+    points_match = re.search(r"今日时政核心要点\*\*[^\n]*\n(.*?)(?=\n\s*\n|📝|🔑|$)", content, re.DOTALL)
+    core_points = ""
+    if points_match:
+        bullet_lines = [ln.strip() for ln in points_match.group(1).splitlines() if ln.strip().startswith("-")]
+        core_points = " ".join(bullet_lines[:2])[:260]
+
+    quiz_text = quiz_match.group(1).strip()
+    blocks = re.split(r"\*\*题目\d+\*\*\s*\n?", quiz_text)
+    parsed = []
+    for block in blocks:
+        block = block.strip()
+        if not block:
+            continue
+        m_a = re.search(r"(?:^|\n)\s*A[\.．、\)]", block)
+        if not m_a:
+            continue
+        stem = re.sub(r"\s+", " ", block[:m_a.start()]).strip()
+        opt_body = re.split(r"(?:参考)?答案[：:]", block[m_a.start():])[0]
+        opt_matches = list(re.finditer(r"(?:^|\s)([A-D])[\.．、\)]\s*", opt_body))
+        options = {}
+        for idx, om in enumerate(opt_matches):
+            key = om.group(1)
+            start = om.end()
+            end = opt_matches[idx + 1].start() if idx + 1 < len(opt_matches) else len(opt_body)
+            val = re.sub(r"\s+", " ", opt_body[start:end]).strip()
+            if val:
+                options[key] = val
+        ans_match = re.search(r"(?:参考)?答案[：:]\s*\[?([A-D])\]?", block)
+        answer = ans_match.group(1) if ans_match else ""
+        if not (stem and len(options) == 4 and answer in options):
+            continue
+        qid = "daily_" + hashlib.md5(stem.encode("utf-8")).hexdigest()[:10]
+        analysis = f"本题选自 {date_str} 每日时政考点日报随堂测验，正确答案为 {answer}（{options[answer]}）。"
+        if core_points:
+            analysis += f"\n当日背景要点：{core_points}"
+        parsed.append({
+            "id": qid,
+            "module": "daily_auto",
+            "difficulty": "时政热题",
+            "tags": [date_str, "每日时政"],
+            "date": date_str,
+            "stem": stem,
+            "options": options,
+            "answer": answer,
+            "analysis": analysis,
+            "memory_tip": f"{date_str} 高频关键词：{keywords}" if keywords else f"源自 {date_str} 时政日报，可点击下方 AI 讲题展开干扰项辨析。",
+        })
+    return parsed
+
+
+@app.route("/api/politics/daily-bank", methods=["GET"])
+def politics_daily_bank():
+    """自动汇聚全部每日时政日报中的随堂测验题，按日期倒序去重，支持内存签名缓存。"""
+    files = sorted(glob.glob(os.path.join(DAILY_REPORTS_DIR, "daily_news_*.md")), reverse=True)
+    sig = (len(files), os.path.getmtime(files[0]) if files else 0)
+    if _DAILY_POLITICS_CACHE["sig"] == sig and _DAILY_POLITICS_CACHE["payload"] is not None:
+        return jsonify(_DAILY_POLITICS_CACHE["payload"])
+
+    questions = []
+    seen_ids = set()
+    latest_date = ""
+    for path in files:
+        m_date = re.search(r"(\d{4}-\d{2}-\d{2})", os.path.basename(path))
+        date_str = m_date.group(1) if m_date else ""
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                content = fh.read()
+        except OSError:
+            continue
+        for item in _parse_daily_report_quizzes(content, date_str):
+            if item["id"] in seen_ids:
+                continue
+            seen_ids.add(item["id"])
+            if not latest_date and date_str:
+                latest_date = date_str
+            questions.append(item)
+
+    payload = {
+        "latest_date": latest_date,
+        "total": len(questions),
+        "questions": questions,
+    }
+    _DAILY_POLITICS_CACHE["sig"] = sig
+    _DAILY_POLITICS_CACHE["payload"] = payload
+    return jsonify(payload)
+
+
 @app.route("/api/politics/explain", methods=["POST"])
 def politics_explain():
     """行测政治理论 AI 深度讲题（按题干+选项做缓存，多人共学共享缓存不重复耗额度）。"""
@@ -2797,44 +2896,23 @@ def get_daily_quiz():
         if os.path.exists(filepath):
             with open(filepath, "r", encoding="utf-8") as f:
                 content = f.read()
-            # 提取随堂测验部分
+            parsed = _parse_daily_report_quizzes(content, d)
+            if parsed:
+                questions = [
+                    {
+                        "id": idx + 1,
+                        "question": item["stem"],
+                        "options": item["options"],
+                        "answer": item["answer"],
+                    }
+                    for idx, item in enumerate(parsed)
+                ]
+                return jsonify({"date": d, "questions": questions})
             quiz_match = re.search(r'今日随堂测验.*?\n(.*?)(?=━━━|📌\s*\*\*明日预告|$)', content, re.DOTALL)
             if not quiz_match:
                 continue
-
-            quiz_text = quiz_match.group(1).strip()
-            # 解析题目
-            questions = []
-            q_blocks = re.split(r'\*\*题目\d+\*\*\s*\n?', quiz_text)
-            for block in q_blocks:
-                block = block.strip()
-                if not block:
-                    continue
-                # 提取题干
-                lines = block.split('\n')
-                q_text = lines[0].strip() if lines else ''
-                # 提取选项
-                options = {}
-                for line in lines[1:]:
-                    opt_match = re.match(r'^([A-D])[.、]\s*(.+)', line.strip())
-                    if opt_match:
-                        options[opt_match.group(1)] = opt_match.group(2).strip()
-                # 提取答案
-                ans_match = re.search(r'答案[：:]\s*\[?([A-D])\]?', block)
-                answer = ans_match.group(1) if ans_match else ''
-
-                if q_text and options and answer:
-                    questions.append({
-                        "id": len(questions) + 1,
-                        "question": q_text,
-                        "options": options,
-                        "answer": answer
-                    })
-
-            if questions:
-                return jsonify({"date": d, "questions": questions})
             # 解析失败时降级:返回原文供前端展示,而不是静默空结果
-            return jsonify({"date": d, "questions": [], "raw": quiz_text[:800], "note": "今日测验格式无法解析，已返回原文"})
+            return jsonify({"date": d, "questions": [], "raw": quiz_match.group(1).strip()[:800], "note": "今日测验格式无法解析，已返回原文"})
     return jsonify({"date": "", "questions": []})
 
 
